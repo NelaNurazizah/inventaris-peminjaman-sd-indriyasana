@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}Lokasi Penyimpanan | Inventaris SD Indriyasana{% endblock %}
+{% block page_label %}Manajemen Lokasi Penyimpanan{% endblock %}
+
+{% block content %}
+<div class="module-heading">
+    <div>
+        <span class="eyebrow">DATA MASTER</span>
+        <h1>Lokasi Penyimpanan</h1>
+        <p>Daftar ruangan penyimpanan barang inventaris sekolah.</p>
+    </div>
+    {% if session.get('role') == 'admin' %}
+    <button class="btn btn-primary action-button" type="button" data-bs-toggle="modal" data-bs-target="#tambahLokasiModal">
+        <i class="bi bi-plus-lg"></i> Tambah Lokasi
+    </button>
+    {% else %}
+    <span class="readonly-badge"><i class="bi bi-eye"></i> Mode baca saja</span>
+    {% endif %}
+</div>
+
+<div class="module-card">
+    <div class="module-card-header">
+        <div>
+            <h2>Daftar Ruangan</h2>
+            <p>{{ locations|length }} lokasi terdaftar</p>
+        </div>
+        <span class="header-icon"><i class="bi bi-geo-alt"></i></span>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle data-table mb-0">
+            <thead>
+                <tr>
+                    <th>Nama Ruangan</th>
+                    <th>Keterangan</th>
+                    <th class="text-center">Jenis Barang</th>
+                    {% if session.get('role') == 'admin' %}<th class="text-end">Aksi</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for location in locations %}
+                <tr>
+                    <td>
+                        <div class="table-primary-text"><span class="row-icon"><i class="bi bi-door-open"></i></span>{{ location.nama_ruangan }}</div>
+                    </td>
+                    <td class="text-muted">{{ location.keterangan or '—' }}</td>
+                    <td class="text-center"><span class="count-pill">{{ location.jumlah_jenis_barang }}</span></td>
+                    {% if session.get('role') == 'admin' %}
+                    <td class="text-end">
+                        <div class="table-actions">
+                            <button class="btn btn-sm btn-icon-action" type="button" title="Edit lokasi"
+                                    data-bs-toggle="modal" data-bs-target="#editLokasiModal"
+                                    data-edit-url="{{ url_for('edit_lokasi', lokasi_id=location.id) }}"
+                                    data-name="{{ location.nama_ruangan }}"
+                                    data-description="{{ location.keterangan or '' }}">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <form action="{{ url_for('hapus_lokasi', lokasi_id=location.id) }}" method="post" onsubmit="return confirm(this.dataset.confirm)" data-confirm="Hapus lokasi {{ location.nama_ruangan }}?">
+                                <button class="btn btn-sm btn-icon-action danger-action" type="submit" title="Hapus lokasi">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="{{ 4 if session.get('role') == 'admin' else 3 }}" class="empty-state">
+                        <i class="bi bi-geo"></i>
+                        <strong>Belum ada lokasi</strong>
+                        <span>Tambahkan lokasi penyimpanan untuk mulai mengelola barang.</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if session.get('role') == 'admin' %}
+<div class="modal fade" id="tambahLokasiModal" tabindex="-1" aria-labelledby="tambahLokasiLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content app-modal">
+            <form action="{{ url_for('tambah_lokasi') }}" method="post">
+                <div class="modal-header">
+                    <div><span class="eyebrow">DATA LOKASI</span><h2 class="modal-title" id="tambahLokasiLabel">Tambah Lokasi</h2></div>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label" for="nama-ruangan-baru">Nama Ruangan</label>
+                    <input class="form-control app-input mb-3" id="nama-ruangan-baru" name="nama_ruangan" maxlength="120" required>
+                    <label class="form-label" for="keterangan-baru">Keterangan <span class="optional-label">(opsional)</span></label>
+                    <textarea class="form-control app-input" id="keterangan-baru" name="keterangan" rows="3"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-light" type="button" data-bs-dismiss="modal">Batal</button>
+                    <button class="btn btn-primary action-button" type="submit">Simpan Lokasi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editLokasiModal" tabindex="-1" aria-labelledby="editLokasiLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content app-modal">
+            <form id="editLokasiForm" method="post">
+                <div class="modal-header">
+                    <div><span class="eyebrow">DATA LOKASI</span><h2 class="modal-title" id="editLokasiLabel">Edit Lokasi</h2></div>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label" for="nama-ruangan-edit">Nama Ruangan</label>
+                    <input class="form-control app-input mb-3" id="nama-ruangan-edit" name="nama_ruangan" maxlength="120" required>
+                    <label class="form-label" for="keterangan-edit">Keterangan <span class="optional-label">(opsional)</span></label>
+                    <textarea class="form-control app-input" id="keterangan-edit" name="keterangan" rows="3"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-light" type="button" data-bs-dismiss="modal">Batal</button>
+                    <button class="btn btn-primary action-button" type="submit">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById("editLokasiModal").addEventListener("show.bs.modal", function (event) {
+    const trigger = event.relatedTarget;
+    document.getElementById("editLokasiForm").action = trigger.dataset.editUrl;
+    document.getElementById("nama-ruangan-edit").value = trigger.dataset.name;
+    document.getElementById("keterangan-edit").value = trigger.dataset.description;
+});
+</script>
+{% endif %}
+{% endblock %}

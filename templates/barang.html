@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+
+{% block title %}Data Inventaris Barang | Inventaris SD Indriyasana{% endblock %}
+{% block page_label %}Manajemen Data Inventaris Barang{% endblock %}
+
+{% block content %}
+<div class="module-heading">
+    <div>
+        <span class="eyebrow">DATA MASTER</span>
+        <h1>Inventaris Barang</h1>
+        <p>Kelola dan pantau stok barang di setiap ruangan sekolah.</p>
+    </div>
+    {% if session.get('role') == 'admin' %}
+    <button class="btn btn-primary action-button" type="button" data-bs-toggle="modal" data-bs-target="#tambahBarangModal" {% if not locations %}disabled title="Tambahkan lokasi terlebih dahulu"{% endif %}>
+        <i class="bi bi-plus-lg"></i> Tambah Barang
+    </button>
+    {% else %}
+    <span class="readonly-badge"><i class="bi bi-eye"></i> Mode baca saja</span>
+    {% endif %}
+</div>
+
+<form class="filter-card" action="{{ url_for('barang') }}" method="get">
+    <div class="search-field">
+        <i class="bi bi-search"></i>
+        <input class="form-control app-input" type="search" name="q" value="{{ search }}" placeholder="Cari nama atau kode barang..." aria-label="Cari nama atau kode barang">
+    </div>
+    <select class="form-select app-input" name="kategori" aria-label="Filter kategori">
+        <option value="">Semua Kategori</option>
+        {% for category in categories %}
+        <option value="{{ category }}" {% if selected_category == category %}selected{% endif %}>{{ category }}</option>
+        {% endfor %}
+    </select>
+    <select class="form-select app-input" name="lokasi_id" aria-label="Filter lokasi">
+        <option value="">Semua Lokasi</option>
+        {% for location in locations %}
+        <option value="{{ location.id }}" {% if selected_location == location.id|string %}selected{% endif %}>{{ location.nama_ruangan }}</option>
+        {% endfor %}
+    </select>
+    <button class="btn btn-primary filter-button" type="submit"><i class="bi bi-funnel"></i> Filter</button>
+    {% if search or selected_category or selected_location %}
+    <a class="btn btn-light filter-reset" href="{{ url_for('barang') }}">Reset</a>
+    {% endif %}
+</form>
+
+<div class="module-card">
+    <div class="module-card-header">
+        <div>
+            <h2>Daftar Barang</h2>
+            <p>{{ items|length }} barang ditemukan</p>
+        </div>
+        <span class="header-icon"><i class="bi bi-boxes"></i></span>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle data-table inventory-table mb-0">
+            <thead>
+                <tr>
+                    <th>Barang</th>
+                    <th>Kategori &amp; Lokasi</th>
+                    <th class="text-center">Stok Tersedia</th>
+                    <th>Kondisi Fisik <span class="table-subhead">(Baik / Rusak Ringan / Rusak Berat)</span></th>
+                    {% if session.get('role') == 'admin' %}<th class="text-end">Aksi</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td>
+                        <div class="table-primary-text">{{ item.nama_barang }}</div>
+                        <span class="item-code">{{ item.kode_barang }}</span>
+                    </td>
+                    <td>
+                        <span class="category-badge">{{ item.kategori }}</span>
+                        <span class="location-name"><i class="bi bi-geo-alt"></i> {{ item.nama_ruangan }}</span>
+                    </td>
+                    <td class="text-center">
+                        <span class="stock-badge {% if item.stok_tersedia == 0 %}stock-empty{% elif item.stok_tersedia < item.stok_total %}stock-low{% endif %}">
+                            {{ item.stok_tersedia }} <small>/ {{ item.stok_total }}</small>
+                        </span>
+                    </td>
+                    <td>
+                        <div class="condition-list">
+                            <span class="condition-good" title="Baik"><i class="bi bi-check-circle-fill"></i> {{ item.kondisi_baik }}</span>
+                            <span class="condition-light" title="Rusak Ringan"><i class="bi bi-exclamation-circle-fill"></i> {{ item.kondisi_rusak_ringan }}</span>
+                            <span class="condition-heavy" title="Rusak Berat"><i class="bi bi-x-circle-fill"></i> {{ item.kondisi_rusak_berat }}</span>
+                        </div>
+                    </td>
+                    {% if session.get('role') == 'admin' %}
+                    <td class="text-end">
+                        <div class="table-actions">
+                            <button class="btn btn-sm btn-icon-action" type="button" title="Edit barang"
+                                    data-bs-toggle="modal" data-bs-target="#editBarangModal"
+                                    data-edit-url="{{ url_for('edit_barang', barang_id=item.id) }}"
+                                    data-name="{{ item.nama_barang }}"
+                                    data-category="{{ item.kategori }}"
+                                    data-location="{{ item.lokasi_id }}"
+                                    data-total="{{ item.stok_total }}"
+                                    data-good="{{ item.kondisi_baik }}"
+                                    data-light="{{ item.kondisi_rusak_ringan }}"
+                                    data-heavy="{{ item.kondisi_rusak_berat }}">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <form action="{{ url_for('hapus_barang', barang_id=item.id) }}" method="post" onsubmit="return confirm(this.dataset.confirm)" data-confirm="Hapus barang {{ item.nama_barang }}?">
+                                <button class="btn btn-sm btn-icon-action danger-action" type="submit" title="Hapus barang"><i class="bi bi-trash3"></i></button>
+                            </form>
+                        </div>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="{{ 5 if session.get('role') == 'admin' else 4 }}" class="empty-state">
+                        <i class="bi bi-inboxes"></i>
+                        <strong>Barang tidak ditemukan</strong>
+                        <span>Coba ubah kata pencarian atau filter yang digunakan.</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if session.get('role') == 'admin' %}
+<div class="modal fade" id="tambahBarangModal" tabindex="-1" aria-labelledby="tambahBarangLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content app-modal">
+            <form action="{{ url_for('tambah_barang') }}" method="post" data-create-stock>
+                <div class="modal-header">
+                    <div><span class="eyebrow">DATA INVENTARIS</span><h2 class="modal-title" id="tambahBarangLabel">Tambah Barang</h2></div>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="form-hint"><i class="bi bi-info-circle"></i> Kode barang akan dibuat otomatis setelah data disimpan.</p>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="barang-nama-baru">Nama Barang</label>
+                            <input class="form-control app-input" id="barang-nama-baru" name="nama_barang" maxlength="150" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="barang-kategori-baru">Kategori</label>
+                            <select class="form-select app-input" id="barang-kategori-baru" name="kategori" required>
+                                <option value="">Pilih kategori</option>
+                                {% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="barang-lokasi-baru">Lokasi</label>
+                            <select class="form-select app-input" id="barang-lokasi-baru" name="lokasi_id" required>
+                                <option value="">Pilih lokasi</option>
+                                {% for location in locations %}<option value="{{ location.id }}">{{ location.nama_ruangan }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="barang-total-baru">Stok Total</label>
+                            <input class="form-control app-input" id="barang-total-baru" name="stok_total" type="number" min="0" value="0" required>
+                        </div>
+                        <div class="col-12"><div class="form-section-label">Kondisi Fisik <span>(jumlah kondisi harus sama dengan stok total)</span></div></div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="barang-baik-baru">Baik</label>
+                            <input class="form-control app-input" id="barang-baik-baru" name="kondisi_baik" type="number" min="0" value="0" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="barang-ringan-baru">Rusak Ringan</label>
+                            <input class="form-control app-input" id="barang-ringan-baru" name="kondisi_rusak_ringan" type="number" min="0" value="0" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="barang-berat-baru">Rusak Berat</label>
+                            <input class="form-control app-input" id="barang-berat-baru" name="kondisi_rusak_berat" type="number" min="0" value="0" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-light" type="button" data-bs-dismiss="modal">Batal</button>
+                    <button class="btn btn-primary action-button" type="submit">Simpan Barang</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editBarangModal" tabindex="-1" aria-labelledby="editBarangLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content app-modal">
+            <form id="editBarangForm" method="post">
+                <div class="modal-header">
+                    <div><span class="eyebrow">DATA INVENTARIS</span><h2 class="modal-title" id="editBarangLabel">Edit Barang</h2></div>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="form-hint"><i class="bi bi-info-circle"></i> Stok tersedia dihitung dengan mempertahankan jumlah barang yang sedang dipinjam.</p>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="barang-nama-edit">Nama Barang</label>
+                            <input class="form-control app-input" id="barang-nama-edit" name="nama_barang" maxlength="150" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="barang-kategori-edit">Kategori</label>
+                            <select class="form-select app-input" id="barang-kategori-edit" name="kategori" required>
+                                {% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="barang-lokasi-edit">Lokasi</label>
+                            <select class="form-select app-input" id="barang-lokasi-edit" name="lokasi_id" required>
+                                {% for location in locations %}<option value="{{ location.id }}">{{ location.nama_ruangan }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="barang-total-edit">Stok Total</label>
+                            <input class="form-control app-input" id="barang-total-edit" name="stok_total" type="number" min="0" required>
+                        </div>
+                        <div class="col-12"><div class="form-section-label">Kondisi Fisik <span>(jumlah kondisi harus sama dengan stok total)</span></div></div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="barang-baik-edit">Baik</label>
+                            <input class="form-control app-input" id="barang-baik-edit" name="kondisi_baik" type="number" min="0" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="barang-ringan-edit">Rusak Ringan</label>
+                            <input class="form-control app-input" id="barang-ringan-edit" name="kondisi_rusak_ringan" type="number" min="0" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="barang-berat-edit">Rusak Berat</label>
+                            <input class="form-control app-input" id="barang-berat-edit" name="kondisi_rusak_berat" type="number" min="0" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-light" type="button" data-bs-dismiss="modal">Batal</button>
+                    <button class="btn btn-primary action-button" type="submit">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById("editBarangModal").addEventListener("show.bs.modal", function (event) {
+    const trigger = event.relatedTarget;
+    document.getElementById("editBarangForm").action = trigger.dataset.editUrl;
+    document.getElementById("barang-nama-edit").value = trigger.dataset.name;
+    document.getElementById("barang-kategori-edit").value = trigger.dataset.category;
+    document.getElementById("barang-lokasi-edit").value = trigger.dataset.location;
+    document.getElementById("barang-total-edit").value = trigger.dataset.total;
+    document.getElementById("barang-baik-edit").value = trigger.dataset.good;
+    document.getElementById("barang-ringan-edit").value = trigger.dataset.light;
+    document.getElementById("barang-berat-edit").value = trigger.dataset.heavy;
+});
+
+const createBarangForm = document.querySelector("[data-create-stock]");
+createBarangForm.addEventListener("input", function (event) {
+    if (event.target.name !== "stok_total" && event.target.name !== "kondisi_rusak_ringan" && event.target.name !== "kondisi_rusak_berat") return;
+    const total = Number(this.elements.stok_total.value);
+    const damaged = Number(this.elements.kondisi_rusak_ringan.value) + Number(this.elements.kondisi_rusak_berat.value);
+    this.elements.kondisi_baik.value = Math.max(0, total - damaged);
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -30,6 +30,12 @@
                 <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">
                     <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
                 </a>
+                <a class="nav-link {% if request.endpoint == 'lokasi' %}active{% endif %}" href="{{ url_for('lokasi') }}">
+                    <i class="bi bi-geo-alt"></i><span>Lokasi</span>
+                </a>
+                <a class="nav-link {% if request.endpoint == 'barang' %}active{% endif %}" href="{{ url_for('barang') }}">
+                    <i class="bi bi-boxes"></i><span>Data Barang</span>
+                </a>
                 {% if session.get('role') == 'admin' %}
                 <a class="nav-link {% if request.endpoint == 'admin_panel' %}active{% endif %}" href="{{ url_for('admin_panel') }}">
                     <i class="bi bi-shield-lock"></i><span>Area Admin</span>
