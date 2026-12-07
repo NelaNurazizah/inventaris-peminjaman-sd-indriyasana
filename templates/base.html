@@ -39,6 +39,9 @@
                 <a class="nav-link {% if request.endpoint == 'peminjaman' %}active{% endif %}" href="{{ url_for('peminjaman') }}">
                     <i class="bi bi-arrow-left-right"></i><span>Peminjaman</span>
                 </a>
+                <a class="nav-link {% if request.endpoint == 'laporan' %}active{% endif %}" href="{{ url_for('laporan') }}">
+                    <i class="bi bi-file-earmark-bar-graph"></i><span>Laporan</span>
+                </a>
                 {% if session.get('role') == 'admin' %}
                 <a class="nav-link {% if request.endpoint == 'admin_panel' %}active{% endif %}" href="{{ url_for('admin_panel') }}">
                     <i class="bi bi-shield-lock"></i><span>Area Admin</span>

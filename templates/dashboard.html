@@ -1,22 +1,189 @@
 {% extends "base.html" %}
 
 {% block title %}Dashboard | Inventaris SD Indriyasana{% endblock %}
-{% block page_label %}Dashboard{% endblock %}
+{% block page_label %}Dashboard Analitis{% endblock %}
 
 {% block content %}
-<div class="welcome-card">
+<div class="dashboard-heading">
     <div>
-        <span class="eyebrow">RINGKASAN</span>
+        <span class="eyebrow">RINGKASAN INVENTARIS</span>
         <h1>Selamat datang, {{ session.get('nama_lengkap') }}</h1>
-        <p>Fondasi sistem inventaris dan peminjaman barang SD Indriyasana siap digunakan.</p>
+        <p>Ikhtisar kondisi aset dan aktivitas peminjaman sekolah.</p>
     </div>
-    <span class="welcome-icon"><i class="bi bi-box-seam"></i></span>
+    <span class="dashboard-date"><i class="bi bi-calendar3"></i> {{ today_date.strftime('%d-%m-%Y') }}</span>
 </div>
-<div class="content-card mt-4">
-    <div class="content-card-icon"><i class="bi bi-check2-circle"></i></div>
-    <div>
-        <h2>Aplikasi berhasil berjalan</h2>
-        <p>Modul data barang dan transaksi peminjaman dapat ditambahkan pada tahap berikutnya.</p>
+
+<section class="dashboard-kpi-grid" aria-label="Ringkasan inventaris">
+    <article class="kpi-card">
+        <span class="kpi-icon kpi-blue"><i class="bi bi-boxes"></i></span>
+        <div class="kpi-copy">
+            <span>Total Jenis &amp; Unit Barang</span>
+            <strong>{{ summary.total_jenis }}</strong>
+            <small>{{ summary.total_unit }} unit inventaris</small>
+        </div>
+    </article>
+    <article class="kpi-card">
+        <span class="kpi-icon kpi-violet"><i class="bi bi-arrow-left-right"></i></span>
+        <div class="kpi-copy">
+            <span>Barang Sedang Dipinjam</span>
+            <strong>{{ borrowed_units }}</strong>
+            <small>unit dalam transaksi aktif</small>
+        </div>
+    </article>
+    <article class="kpi-card">
+        <span class="kpi-icon kpi-green"><i class="bi bi-check-circle"></i></span>
+        <div class="kpi-copy">
+            <span>Barang Kondisi Baik</span>
+            <strong>{{ summary.kondisi_baik }}</strong>
+            <small>unit tercatat baik</small>
+        </div>
+    </article>
+    <article class="kpi-card">
+        <span class="kpi-icon kpi-amber"><i class="bi bi-tools"></i></span>
+        <div class="kpi-copy">
+            <span>Barang Perlu Perbaikan</span>
+            <strong>{{ summary.perlu_perbaikan }}</strong>
+            <small>rusak ringan + rusak berat</small>
+        </div>
+    </article>
+</section>
+
+<section class="dashboard-chart-grid">
+    <article class="dashboard-panel">
+        <div class="dashboard-panel-heading">
+            <div>
+                <h2>Kelayakan Kondisi Aset</h2>
+                <p>Perbandingan kondisi fisik seluruh unit inventaris</p>
+            </div>
+            <span class="panel-heading-icon"><i class="bi bi-pie-chart"></i></span>
+        </div>
+        <div class="chart-container doughnut-container">
+            <canvas id="conditionChart" aria-label="Grafik kondisi aset baik, rusak ringan, dan rusak berat"></canvas>
+        </div>
+    </article>
+    <article class="dashboard-panel">
+        <div class="dashboard-panel-heading">
+            <div>
+                <h2>Barang Paling Sering Dipinjam</h2>
+                <p>Top 5 berdasarkan jumlah transaksi</p>
+            </div>
+            <span class="panel-heading-icon"><i class="bi bi-bar-chart"></i></span>
+        </div>
+        <div class="chart-container bar-container">
+            <canvas id="borrowChart" aria-label="Grafik lima barang paling sering dipinjam"></canvas>
+        </div>
+    </article>
+</section>
+
+<section class="module-card recent-transactions-card">
+    <div class="module-card-header">
+        <div>
+            <h2>5 Transaksi Peminjaman Terbaru</h2>
+            <p>Aktivitas transaksi terbaru di sekolah</p>
+        </div>
+        <a class="subtle-link" href="{{ url_for('peminjaman') }}">Lihat semua <i class="bi bi-arrow-right"></i></a>
     </div>
-</div>
+    <div class="table-responsive">
+        <table class="table align-middle data-table recent-table mb-0">
+            <thead>
+                <tr>
+                    <th>Kode Transaksi</th>
+                    <th>Barang</th>
+                    <th>Peminjam</th>
+                    <th>Tanggal</th>
+                    <th class="text-center">Jumlah</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for transaction in recent_transactions %}
+                <tr>
+                    <td><strong class="transaction-code">{{ transaction.kode_transaksi }}</strong></td>
+                    <td>
+                        <strong class="recent-primary">{{ transaction.nama_barang }}</strong>
+                        <span class="table-secondary-text">{{ transaction.kode_barang }}</span>
+                    </td>
+                    <td>
+                        <strong class="recent-primary">{{ transaction.nama_peminjam }}</strong>
+                        <span class="table-secondary-text">{{ transaction.jabatan_peminjam }}</span>
+                    </td>
+                    <td>{{ transaction.tanggal_pinjam.strftime('%d %b %Y') }}</td>
+                    <td class="text-center"><span class="quantity-pill">{{ transaction.jumlah_pinjam }}</span></td>
+                    <td>
+                        {% if transaction.status == 'Dipinjam' %}
+                        <span class="transaction-status status-active">Dipinjam</span>
+                        {% else %}
+                        <span class="transaction-status status-returned">{{ transaction.kondisi_kembali or 'Dikembalikan' }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty-state"><i class="bi bi-inboxes"></i><strong>Belum ada transaksi</strong><span>Transaksi terbaru akan muncul di sini.</span></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+const conditionChart = document.getElementById("conditionChart");
+new Chart(conditionChart, {
+    type: "doughnut",
+    data: {
+        labels: ["Baik", "Rusak Ringan", "Rusak Berat"],
+        datasets: [{
+            data: [
+                {{ summary.kondisi_baik|tojson }},
+                {{ summary.kondisi_rusak_ringan|tojson }},
+                {{ summary.kondisi_rusak_berat|tojson }}
+            ],
+            backgroundColor: ["#10B981", "#F59E0B", "#EF4444"],
+            borderColor: "#FFFFFF",
+            borderWidth: 4,
+            hoverOffset: 8
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "66%",
+        plugins: {
+            legend: { position: "bottom", labels: { usePointStyle: true, padding: 20, font: { family: "Plus Jakarta Sans", size: 11 } } },
+            tooltip: { callbacks: { label: (context) => {
+                const total = context.dataset.data.reduce((sum, value) => sum + value, 0);
+                const percentage = total ? (context.raw / total * 100).toFixed(1) : "0.0";
+                return " " + context.label + ": " + percentage + "% (" + context.raw + " unit)";
+            } } }
+        }
+    }
+});
+
+new Chart(document.getElementById("borrowChart"), {
+    type: "bar",
+    data: {
+        labels: {{ top_labels|tojson }},
+        datasets: [{
+            label: "Jumlah transaksi",
+            data: {{ top_values|tojson }},
+            backgroundColor: ["#2563EB", "#3B82F6", "#60A5FA", "#93C5FD", "#BFDBFE"],
+            borderRadius: 7,
+            maxBarThickness: 38
+        }]
+    },
+    options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (context) => " " + context.raw + " transaksi" } }
+        },
+        scales: {
+            x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#F1F5F9" } },
+            y: { grid: { display: false } }
+        }
+    }
+});
+</script>
 {% endblock %}

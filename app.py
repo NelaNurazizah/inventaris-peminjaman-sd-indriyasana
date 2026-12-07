@@ -28,7 +28,7 @@ app.config.update(
 
 @app.context_processor
 def inject_current_year():
-    return {"now_year": date.today().year}
+    return {"now_year": date.today().year, "today_date": date.today()}
 
 
 def get_db_connection():
@@ -236,7 +236,58 @@ def logout():
 @app.get("/dashboard")
 @login_required
 def dashboard():
-    return render_template("dashboard.html")
+    try:
+        summary = query_db(
+            "SELECT COUNT(DISTINCT nama_barang) AS total_jenis, "
+            "COALESCE(SUM(stok_total), 0) AS total_unit, "
+            "COALESCE(SUM(kondisi_baik), 0) AS kondisi_baik, "
+            "COALESCE(SUM(kondisi_rusak_ringan), 0) AS kondisi_rusak_ringan, "
+            "COALESCE(SUM(kondisi_rusak_berat), 0) AS kondisi_rusak_berat, "
+            "COALESCE(SUM(kondisi_rusak_ringan + kondisi_rusak_berat), 0) AS perlu_perbaikan "
+            "FROM barang",
+            one=True,
+        )
+        borrowed = query_db(
+            "SELECT COALESCE(SUM(jumlah_pinjam), 0) AS jumlah "
+            "FROM peminjaman WHERE status = 'Dipinjam'",
+            one=True,
+        )
+        top_items = query_db(
+            "SELECT b.nama_barang, b.kode_barang, COUNT(p.id) AS frekuensi_pinjam "
+            "FROM barang b JOIN peminjaman p ON p.barang_id = b.id "
+            "GROUP BY b.id, b.nama_barang, b.kode_barang "
+            "ORDER BY frekuensi_pinjam DESC, b.nama_barang ASC LIMIT 5"
+        )
+        recent_transactions = query_db(
+            "SELECT p.kode_transaksi, p.nama_peminjam, p.jabatan_peminjam, "
+            "p.jumlah_pinjam, p.tanggal_pinjam, p.status, p.kondisi_kembali, "
+            "b.nama_barang, b.kode_barang "
+            "FROM peminjaman p JOIN barang b ON b.id = p.barang_id "
+            "ORDER BY p.id DESC LIMIT 5"
+        )
+    except mysql.connector.Error:
+        current_app.logger.exception("Gagal memuat ringkasan dashboard")
+        flash("Data dashboard gagal dimuat. Silakan coba lagi.", "danger")
+        summary = {
+            "total_jenis": 0,
+            "total_unit": 0,
+            "kondisi_baik": 0,
+            "kondisi_rusak_ringan": 0,
+            "kondisi_rusak_berat": 0,
+            "perlu_perbaikan": 0,
+        }
+        borrowed = {"jumlah": 0}
+        top_items = []
+        recent_transactions = []
+
+    return render_template(
+        "dashboard.html",
+        summary={key: int(value or 0) for key, value in summary.items()},
+        borrowed_units=int(borrowed["jumlah"] or 0),
+        top_labels=[item["nama_barang"] for item in top_items],
+        top_values=[int(item["frekuensi_pinjam"] or 0) for item in top_items],
+        recent_transactions=recent_transactions,
+    )
 
 
 @app.get("/admin")
@@ -736,6 +787,87 @@ def proses_pengembalian(transaksi_id):
             connection.close()
 
     return redirect(url_for("peminjaman"))
+
+
+@app.get("/laporan")
+@login_required
+def laporan():
+    jenis = request.args.get("jenis", "inventaris")
+    if jenis not in ("inventaris", "peminjaman"):
+        abort(400)
+
+    tanggal_mulai_raw = request.args.get("tanggal_mulai", "").strip()
+    tanggal_akhir_raw = request.args.get("tanggal_akhir", "").strip()
+    tanggal_mulai = parse_tanggal(tanggal_mulai_raw) if tanggal_mulai_raw else None
+    tanggal_akhir = parse_tanggal(tanggal_akhir_raw) if tanggal_akhir_raw else None
+    valid_period = True
+    if tanggal_mulai_raw and tanggal_mulai is None:
+        flash("Tanggal mulai laporan tidak valid.", "danger")
+        valid_period = False
+    if tanggal_akhir_raw and tanggal_akhir is None:
+        flash("Tanggal akhir laporan tidak valid.", "danger")
+        valid_period = False
+    if tanggal_mulai and tanggal_akhir and tanggal_mulai > tanggal_akhir:
+        flash("Tanggal mulai tidak boleh melewati tanggal akhir.", "danger")
+        valid_period = False
+
+    locations = []
+    inventory = []
+    transactions = []
+    report_failed = not valid_period
+    if valid_period:
+        try:
+            if jenis == "inventaris":
+                locations = query_db(
+                    "SELECT l.id, l.nama_ruangan, l.keterangan, "
+                    "COUNT(DISTINCT b.nama_barang) AS jumlah_jenis_barang, "
+                    "COALESCE(SUM(b.stok_total), 0) AS jumlah_unit "
+                    "FROM lokasi l LEFT JOIN barang b ON b.lokasi_id = l.id "
+                    "GROUP BY l.id, l.nama_ruangan, l.keterangan "
+                    "ORDER BY l.nama_ruangan"
+                )
+                inventory = query_db(
+                    "SELECT b.kode_barang, b.nama_barang, b.kategori, l.nama_ruangan, "
+                    "b.stok_total, b.stok_tersedia, b.kondisi_baik, "
+                    "b.kondisi_rusak_ringan, b.kondisi_rusak_berat "
+                    "FROM barang b JOIN lokasi l ON l.id = b.lokasi_id "
+                    "ORDER BY l.nama_ruangan, b.nama_barang"
+                )
+            else:
+                filters = []
+                params = []
+                if tanggal_mulai:
+                    filters.append("p.tanggal_pinjam >= %s")
+                    params.append(tanggal_mulai)
+                if tanggal_akhir:
+                    filters.append("p.tanggal_pinjam <= %s")
+                    params.append(tanggal_akhir)
+                sql = (
+                    "SELECT p.kode_transaksi, p.nama_peminjam, p.jabatan_peminjam, "
+                    "p.jumlah_pinjam, p.keperluan, p.tanggal_pinjam, p.tanggal_kembali, "
+                    "p.status, p.kondisi_kembali, p.catatan, b.kode_barang, b.nama_barang "
+                    "FROM peminjaman p JOIN barang b ON b.id = p.barang_id"
+                )
+                if filters:
+                    sql += " WHERE " + " AND ".join(filters)
+                sql += " ORDER BY p.tanggal_pinjam DESC, p.id DESC"
+                transactions = query_db(sql, tuple(params))
+        except mysql.connector.Error:
+            current_app.logger.exception("Gagal memuat laporan")
+            flash("Laporan gagal dimuat. Silakan coba lagi.", "danger")
+            report_failed = True
+
+    return render_template(
+        "laporan.html",
+        jenis=jenis,
+        tanggal_mulai=tanggal_mulai_raw,
+        tanggal_akhir=tanggal_akhir_raw,
+        locations=locations,
+        inventory=inventory,
+        transactions=transactions,
+        report_failed=report_failed,
+        printed_at=date.today(),
+    )
 
 
 if __name__ == "__main__":

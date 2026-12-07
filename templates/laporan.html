@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+
+{% block title %}Laporan Rekapitulasi | Inventaris SD Indriyasana{% endblock %}
+{% block page_label %}Laporan Rekapitulasi{% endblock %}
+
+{% block content %}
+<div class="module-heading no-print">
+    <div>
+        <span class="eyebrow">DOKUMEN SEKOLAH</span>
+        <h1>Laporan Rekapitulasi</h1>
+        <p>Pilih jenis laporan dan periode untuk ditampilkan atau dicetak.</p>
+    </div>
+    <button class="btn btn-primary action-button" type="button" onclick="window.print()">
+        <i class="bi bi-printer"></i> Cetak / Simpan PDF
+    </button>
+</div>
+
+<form class="report-filter-card no-print" action="{{ url_for('laporan') }}" method="get">
+    <div class="report-filter-field report-type-field">
+        <label class="form-label" for="jenis-laporan">Jenis Laporan</label>
+        <select class="form-select app-input" id="jenis-laporan" name="jenis">
+            <option value="inventaris" {% if jenis == 'inventaris' %}selected{% endif %}>Data Inventaris &amp; Lokasi Penyimpanan</option>
+            <option value="peminjaman" {% if jenis == 'peminjaman' %}selected{% endif %}>Riwayat Peminjaman &amp; Kondisi Pascapeminjaman</option>
+        </select>
+    </div>
+    <div class="report-filter-field">
+        <label class="form-label" for="tanggal-mulai">Tanggal Pinjam Mulai</label>
+        <input class="form-control app-input" id="tanggal-mulai" name="tanggal_mulai" type="date" value="{{ tanggal_mulai }}" {% if jenis != 'peminjaman' %}disabled{% endif %}>
+    </div>
+    <div class="report-filter-field">
+        <label class="form-label" for="tanggal-akhir">Tanggal Pinjam Sampai</label>
+        <input class="form-control app-input" id="tanggal-akhir" name="tanggal_akhir" type="date" value="{{ tanggal_akhir }}" {% if jenis != 'peminjaman' %}disabled{% endif %}>
+    </div>
+    <button class="btn btn-primary filter-button" type="submit"><i class="bi bi-funnel"></i> Tampilkan</button>
+    <p class="report-filter-note"><i class="bi bi-info-circle"></i> Periode berlaku untuk laporan riwayat peminjaman. Laporan inventaris menampilkan kondisi terkini.</p>
+</form>
+
+<article class="report-print-area">
+    <header class="report-letterhead">
+        <div class="school-seal" aria-hidden="true">SD</div>
+        <div>
+            <h2>SEKOLAH DASAR INDRIYASANA</h2>
+            <p>SISTEM INVENTARIS DAN PEMINJAMAN BARANG</p>
+        </div>
+    </header>
+    <div class="report-letterhead-rule"></div>
+    <div class="report-document-title">
+        <h1>
+            {% if jenis == 'inventaris' %}
+            LAPORAN DATA INVENTARIS DAN LOKASI PENYIMPANAN
+            {% else %}
+            LAPORAN RIWAYAT PEMINJAMAN DAN KONDISI PASCAPEMINJAMAN
+            {% endif %}
+        </h1>
+        {% if jenis == 'inventaris' %}
+        <p>Data per {{ printed_at.strftime('%d-%m-%Y') }}</p>
+        {% else %}
+        <p>
+            Periode tanggal pinjam:
+            {% if tanggal_mulai or tanggal_akhir %}
+                {{ tanggal_mulai or '—' }} s.d. {{ tanggal_akhir or '—' }}
+            {% else %}
+                seluruh periode
+            {% endif %}
+        </p>
+        {% endif %}
+    </div>
+
+    {% if report_failed %}
+    <div class="report-empty-message">
+        Laporan belum dapat ditampilkan. Periksa filter tanggal atau coba lagi setelah koneksi database pulih.
+    </div>
+    {% elif jenis == 'inventaris' %}
+    <section class="report-section">
+        <h2>A. Rekapitulasi Lokasi Penyimpanan</h2>
+        <div class="table-responsive">
+            <table class="table table-bordered report-table">
+                <thead><tr><th class="report-number">No.</th><th>Nama Ruangan</th><th>Keterangan</th><th>Jenis Barang</th><th>Total Unit</th></tr></thead>
+                <tbody>
+                    {% for location in locations %}
+                    <tr>
+                        <td class="text-center">{{ loop.index }}</td>
+                        <td>{{ location.nama_ruangan }}</td>
+                        <td>{{ location.keterangan or '—' }}</td>
+                        <td class="text-center">{{ location.jumlah_jenis_barang }}</td>
+                        <td class="text-center">{{ location.jumlah_unit }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" class="text-center">Belum ada data lokasi.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="report-section">
+        <h2>B. Rincian Data Inventaris Barang</h2>
+        <div class="table-responsive">
+            <table class="table table-bordered report-table">
+                <thead>
+                    <tr><th class="report-number">No.</th><th>Kode Barang</th><th>Nama Barang</th><th>Kategori</th><th>Lokasi</th><th>Total</th><th>Tersedia</th><th>Baik</th><th>Rusak Ringan</th><th>Rusak Berat</th></tr>
+                </thead>
+                <tbody>
+                    {% for item in inventory %}
+                    <tr>
+                        <td class="text-center">{{ loop.index }}</td>
+                        <td>{{ item.kode_barang }}</td>
+                        <td>{{ item.nama_barang }}</td>
+                        <td>{{ item.kategori }}</td>
+                        <td>{{ item.nama_ruangan }}</td>
+                        <td class="text-center">{{ item.stok_total }}</td>
+                        <td class="text-center">{{ item.stok_tersedia }}</td>
+                        <td class="text-center">{{ item.kondisi_baik }}</td>
+                        <td class="text-center">{{ item.kondisi_rusak_ringan }}</td>
+                        <td class="text-center">{{ item.kondisi_rusak_berat }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="10" class="text-center">Belum ada data barang.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% else %}
+    <section class="report-section">
+        <h2>Riwayat Transaksi Peminjaman</h2>
+        <div class="table-responsive">
+            <table class="table table-bordered report-table">
+                <thead>
+                    <tr><th class="report-number">No.</th><th>Kode Transaksi</th><th>Barang</th><th>Peminjam / Jabatan</th><th>Jumlah</th><th>Tgl. Pinjam</th><th>Tgl. Kembali</th><th>Status</th><th>Kondisi Kembali</th><th>Catatan</th></tr>
+                </thead>
+                <tbody>
+                    {% for transaction in transactions %}
+                    <tr>
+                        <td class="text-center">{{ loop.index }}</td>
+                        <td>{{ transaction.kode_transaksi }}</td>
+                        <td>{{ transaction.kode_barang }}<br>{{ transaction.nama_barang }}</td>
+                        <td>{{ transaction.nama_peminjam }}<br>{{ transaction.jabatan_peminjam }}</td>
+                        <td class="text-center">{{ transaction.jumlah_pinjam }}</td>
+                        <td>{{ transaction.tanggal_pinjam.strftime('%d-%m-%Y') }}</td>
+                        <td>{{ transaction.tanggal_kembali.strftime('%d-%m-%Y') if transaction.tanggal_kembali else '—' }}</td>
+                        <td>{{ transaction.status }}</td>
+                        <td>{{ transaction.kondisi_kembali or '—' }}</td>
+                        <td>{{ transaction.catatan or '—' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="10" class="text-center">Tidak ada transaksi pada periode yang dipilih.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
+    <footer class="report-signatures">
+        <div class="signature-block">
+            <p>Mengetahui,</p>
+            <p>Kepala Sekolah</p>
+            <div class="signature-space"></div>
+            <strong>( ........................................ )</strong>
+        </div>
+        <div class="signature-block">
+            <p>{{ printed_at.isoformat() }}</p>
+            <p>Staf Tata Usaha</p>
+            <div class="signature-space"></div>
+            <strong>( ........................................ )</strong>
+        </div>
+    </footer>
+</article>
+
+<script>
+document.getElementById("jenis-laporan").addEventListener("change", function () {
+    const enabled = this.value === "peminjaman";
+    document.getElementById("tanggal-mulai").disabled = !enabled;
+    document.getElementById("tanggal-akhir").disabled = !enabled;
+});
+</script>
+{% endblock %}
