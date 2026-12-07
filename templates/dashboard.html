@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | Inventaris SD Indriyasana{% endblock %}
+{% block page_label %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="welcome-card">
+    <div>
+        <span class="eyebrow">RINGKASAN</span>
+        <h1>Selamat datang, {{ session.get('nama_lengkap') }}</h1>
+        <p>Fondasi sistem inventaris dan peminjaman barang SD Indriyasana siap digunakan.</p>
+    </div>
+    <span class="welcome-icon"><i class="bi bi-box-seam"></i></span>
+</div>
+<div class="content-card mt-4">
+    <div class="content-card-icon"><i class="bi bi-check2-circle"></i></div>
+    <div>
+        <h2>Aplikasi berhasil berjalan</h2>
+        <p>Modul data barang dan transaksi peminjaman dapat ditambahkan pada tahap berikutnya.</p>
+    </div>
+</div>
+{% endblock %}

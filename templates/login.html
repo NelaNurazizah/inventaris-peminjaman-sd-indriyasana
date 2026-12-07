@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Masuk | Inventaris SD Indriyasana{% endblock %}
+
+{% block unauthenticated_content %}
+<main class="login-page">
+    <section class="login-card">
+        <div class="login-brand">
+            <span class="brand-mark"><i class="bi bi-box-seam"></i></span>
+            <div>
+                <strong>SD Indriyasana</strong>
+                <span>Sistem Inventaris &amp; Peminjaman</span>
+            </div>
+        </div>
+        <div class="login-intro">
+            <span class="eyebrow">SELAMAT DATANG</span>
+            <h1>Masuk ke akun Anda</h1>
+            <p>Kelola inventaris sekolah dengan lebih mudah dan tertata.</p>
+        </div>
+        <form method="post" action="{{ url_for('login') }}">
+            <div class="mb-3">
+                <label class="form-label" for="username">Username</label>
+                <div class="input-with-icon">
+                    <i class="bi bi-person"></i>
+                    <input class="form-control" id="username" name="username" type="text" autocomplete="username" placeholder="Masukkan username" required autofocus>
+                </div>
+            </div>
+            <div class="mb-4">
+                <label class="form-label" for="password">Password</label>
+                <div class="input-with-icon">
+                    <i class="bi bi-lock"></i>
+                    <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password" required>
+                </div>
+            </div>
+            <button class="btn btn-primary login-submit w-100" type="submit">
+                Masuk <i class="bi bi-arrow-right ms-2"></i>
+            </button>
+        </form>
+        <div class="login-footnote"><i class="bi bi-shield-check"></i> Akses aman untuk warga sekolah</div>
+    </section>
+    <p class="login-copyright">&copy; {{ now_year if now_year is defined else 2026 }} SD Indriyasana</p>
+</main>
+{% endblock %}
