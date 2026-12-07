@@ -36,6 +36,9 @@
                 <a class="nav-link {% if request.endpoint == 'barang' %}active{% endif %}" href="{{ url_for('barang') }}">
                     <i class="bi bi-boxes"></i><span>Data Barang</span>
                 </a>
+                <a class="nav-link {% if request.endpoint == 'peminjaman' %}active{% endif %}" href="{{ url_for('peminjaman') }}">
+                    <i class="bi bi-arrow-left-right"></i><span>Peminjaman</span>
+                </a>
                 {% if session.get('role') == 'admin' %}
                 <a class="nav-link {% if request.endpoint == 'admin_panel' %}active{% endif %}" href="{{ url_for('admin_panel') }}">
                     <i class="bi bi-shield-lock"></i><span>Area Admin</span>

@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+
+{% block title %}Peminjaman Barang | Inventaris SD Indriyasana{% endblock %}
+{% block page_label %}Transaksi Peminjaman dan Pengembalian{% endblock %}
+
+{% block content %}
+<div class="module-heading">
+    <div>
+        <span class="eyebrow">TRANSAKSI BARANG</span>
+        <h1>Peminjaman Barang</h1>
+        <p>Pantau barang yang sedang dipinjam dan catat pengembaliannya.</p>
+    </div>
+    {% if session.get('role') == 'admin' %}
+    <button class="btn btn-primary action-button" type="button" data-bs-toggle="modal" data-bs-target="#tambahPeminjamanModal" {% if not borrowable_items %}disabled title="Tidak ada barang dengan stok tersedia"{% endif %}>
+        <i class="bi bi-plus-lg"></i> Peminjaman Baru
+    </button>
+    {% else %}
+    <span class="readonly-badge"><i class="bi bi-eye"></i> Mode baca saja</span>
+    {% endif %}
+</div>
+
+<div class="transaction-summary">
+    <div class="transaction-summary-card">
+        <span class="summary-icon summary-active"><i class="bi bi-arrow-up-right-circle"></i></span>
+        <div><small>Sedang Dipinjam</small><strong>{{ active_transactions|length }}</strong></div>
+    </div>
+    <div class="transaction-summary-card">
+        <span class="summary-icon summary-returned"><i class="bi bi-check2-circle"></i></span>
+        <div><small>Sudah Dikembalikan</small><strong>{{ returned_transactions|length }}</strong></div>
+    </div>
+</div>
+
+<section class="module-card transaction-card">
+    <div class="module-card-header">
+        <div>
+            <h2><i class="bi bi-hourglass-split section-heading-icon"></i> Peminjaman Aktif</h2>
+            <p>{{ active_transactions|length }} transaksi menunggu pengembalian</p>
+        </div>
+        <span class="transaction-status status-active">Dipinjam</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle data-table transaction-table mb-0">
+            <thead>
+                <tr>
+                    <th>Kode &amp; Tanggal</th>
+                    <th>Barang</th>
+                    <th>Peminjam</th>
+                    <th class="text-center">Jumlah</th>
+                    <th>Keperluan</th>
+                    {% if session.get('role') == 'admin' %}<th class="text-end">Aksi</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for transaction in active_transactions %}
+                <tr>
+                    <td>
+                        <strong class="transaction-code">{{ transaction.kode_transaksi }}</strong>
+                        <span class="table-secondary-text">{{ transaction.tanggal_pinjam.strftime('%d %b %Y') }}</span>
+                    </td>
+                    <td>
+                        <strong class="table-primary-text">{{ transaction.nama_barang }}</strong>
+                        <span class="table-secondary-text">{{ transaction.kode_barang }}</span>
+                    </td>
+                    <td>
+                        <strong class="table-primary-text">{{ transaction.nama_peminjam }}</strong>
+                        <span class="table-secondary-text">{{ transaction.jabatan_peminjam }}</span>
+                    </td>
+                    <td class="text-center"><span class="quantity-pill">{{ transaction.jumlah_pinjam }}</span></td>
+                    <td class="purpose-cell">{{ transaction.keperluan }}</td>
+                    {% if session.get('role') == 'admin' %}
+                    <td class="text-end">
+                        <button class="btn btn-sm return-button" type="button"
+                                data-bs-toggle="modal" data-bs-target="#prosesPengembalianModal"
+                                data-return-url="{{ url_for('proses_pengembalian', transaksi_id=transaction.id) }}"
+                                data-code="{{ transaction.kode_transaksi }}"
+                                data-borrower="{{ transaction.nama_peminjam }}"
+                                data-loan-date="{{ transaction.tanggal_pinjam.isoformat() }}">
+                            <i class="bi bi-box-arrow-in-left"></i> Proses Pengembalian
+                        </button>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% else %}
+                <tr><td colspan="{{ 6 if session.get('role') == 'admin' else 5 }}" class="empty-state"><i class="bi bi-check2-circle"></i><strong>Tidak ada peminjaman aktif</strong><span>Semua barang sedang tersedia.</span></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="module-card transaction-card mt-4">
+    <div class="module-card-header">
+        <div>
+            <h2><i class="bi bi-clock-history section-heading-icon"></i> Riwayat Pengembalian</h2>
+            <p>{{ returned_transactions|length }} transaksi telah selesai</p>
+        </div>
+        <span class="transaction-status status-returned">Dikembalikan</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle data-table transaction-table history-table mb-0">
+            <thead>
+                <tr>
+                    <th>Kode Transaksi</th>
+                    <th>Barang &amp; Peminjam</th>
+                    <th>Tanggal</th>
+                    <th class="text-center">Jumlah</th>
+                    <th>Kondisi Akhir</th>
+                    <th>Catatan</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for transaction in returned_transactions %}
+                <tr>
+                    <td><strong class="transaction-code">{{ transaction.kode_transaksi }}</strong></td>
+                    <td>
+                        <strong class="table-primary-text">{{ transaction.nama_barang }}</strong>
+                        <span class="table-secondary-text">{{ transaction.nama_peminjam }} · {{ transaction.jabatan_peminjam }}</span>
+                    </td>
+                    <td>
+                        <span class="table-secondary-text">Pinjam: {{ transaction.tanggal_pinjam.strftime('%d %b %Y') }}</span>
+                        <span class="table-secondary-text">Kembali: {{ transaction.tanggal_kembali.strftime('%d %b %Y') if transaction.tanggal_kembali else '—' }}</span>
+                    </td>
+                    <td class="text-center"><span class="quantity-pill">{{ transaction.jumlah_pinjam }}</span></td>
+                    <td>
+                        {% if transaction.kondisi_kembali == 'Baik' %}
+                        <span class="return-condition condition-good"><i class="bi bi-check-circle-fill"></i> Baik</span>
+                        {% elif transaction.kondisi_kembali == 'Rusak Ringan' %}
+                        <span class="return-condition condition-light"><i class="bi bi-exclamation-circle-fill"></i> Rusak Ringan</span>
+                        {% elif transaction.kondisi_kembali == 'Rusak Berat' %}
+                        <span class="return-condition condition-heavy"><i class="bi bi-x-circle-fill"></i> Rusak Berat</span>
+                        {% else %}
+                        <span class="return-condition return-condition-unknown">Belum tercatat</span>
+                        {% endif %}
+                    </td>
+                    <td class="notes-cell">{{ transaction.catatan or '—' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty-state"><i class="bi bi-clock-history"></i><strong>Belum ada riwayat pengembalian</strong><span>Transaksi yang selesai akan tercatat di sini.</span></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% if session.get('role') == 'admin' %}
+<div class="modal fade" id="tambahPeminjamanModal" tabindex="-1" aria-labelledby="tambahPeminjamanLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content app-modal">
+            <form action="{{ url_for('tambah_peminjaman') }}" method="post" id="tambahPeminjamanForm">
+                <div class="modal-header">
+                    <div><span class="eyebrow">TRANSAKSI BARANG</span><h2 class="modal-title" id="tambahPeminjamanLabel">Peminjaman Baru</h2></div>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label" for="barang-peminjaman">Barang</label>
+                            <select class="form-select app-input" id="barang-peminjaman" name="barang_id" required>
+                                <option value="">Pilih barang yang tersedia</option>
+                                {% for item in borrowable_items %}
+                                <option value="{{ item.id }}" data-stock="{{ item.stok_tersedia }}">
+                                    {{ item.kode_barang }} — {{ item.nama_barang }} (tersedia: {{ item.stok_tersedia }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <span class="field-hint" id="stokBarangHint">Pilih barang untuk melihat jumlah stok tersedia.</span>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="jumlah-pinjam">Jumlah Pinjam</label>
+                            <input class="form-control app-input" id="jumlah-pinjam" name="jumlah_pinjam" type="number" min="1" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="tanggal-pinjam">Tanggal Pinjam</label>
+                            <input class="form-control app-input" id="tanggal-pinjam" name="tanggal_pinjam" type="date" value="{{ today }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="nama-peminjam">Nama Peminjam</label>
+                            <input class="form-control app-input" id="nama-peminjam" name="nama_peminjam" maxlength="120" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="jabatan-peminjam">Jabatan</label>
+                            <select class="form-select app-input" id="jabatan-peminjam" name="jabatan_peminjam" required>
+                                <option value="">Pilih jabatan</option>
+                                {% for jabatan in jabatan_peminjam %}<option value="{{ jabatan }}">{{ jabatan }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="keperluan-peminjaman">Keperluan</label>
+                            <textarea class="form-control app-input" id="keperluan-peminjaman" name="keperluan" rows="3" required></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-light" type="button" data-bs-dismiss="modal">Batal</button>
+                    <button class="btn btn-primary action-button" type="submit" {% if not borrowable_items %}disabled{% endif %}>Simpan Peminjaman</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="prosesPengembalianModal" tabindex="-1" aria-labelledby="prosesPengembalianLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content app-modal">
+            <form id="prosesPengembalianForm" method="post">
+                <div class="modal-header">
+                    <div><span class="eyebrow">TRANSAKSI BARANG</span><h2 class="modal-title" id="prosesPengembalianLabel">Proses Pengembalian</h2></div>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="return-transaction-info" id="returnTransactionInfo"></p>
+                    <div class="mb-3">
+                        <label class="form-label" for="tanggal-kembali">Tanggal Kembali</label>
+                        <input class="form-control app-input" id="tanggal-kembali" name="tanggal_kembali" type="date" value="{{ today }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="kondisi-kembali">Kondisi Barang</label>
+                        <select class="form-select app-input" id="kondisi-kembali" name="kondisi_kembali" required>
+                            {% for kondisi in ('Baik', 'Rusak Ringan', 'Rusak Berat') %}<option value="{{ kondisi }}">{{ kondisi }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <label class="form-label" for="catatan-kembali">Catatan <span class="optional-label">(opsional)</span></label>
+                    <textarea class="form-control app-input" id="catatan-kembali" name="catatan" rows="3"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-light" type="button" data-bs-dismiss="modal">Batal</button>
+                    <button class="btn btn-primary action-button" type="submit">Simpan Pengembalian</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+const borrowableSelect = document.getElementById("barang-peminjaman");
+const borrowingQuantity = document.getElementById("jumlah-pinjam");
+const stockHint = document.getElementById("stokBarangHint");
+
+borrowableSelect.addEventListener("change", function () {
+    const option = this.options[this.selectedIndex];
+    const stock = Number(option.dataset.stock || 0);
+    borrowingQuantity.max = stock || "";
+    borrowingQuantity.value = "";
+    stockHint.textContent = stock
+        ? "Stok tersedia: " + stock + " unit."
+        : "Pilih barang untuk melihat jumlah stok tersedia.";
+});
+
+document.getElementById("prosesPengembalianModal").addEventListener("show.bs.modal", function (event) {
+    const trigger = event.relatedTarget;
+    const today = "{{ today }}";
+    document.getElementById("prosesPengembalianForm").action = trigger.dataset.returnUrl;
+    document.getElementById("tanggal-kembali").min = trigger.dataset.loanDate;
+    document.getElementById("tanggal-kembali").value =
+        today < trigger.dataset.loanDate ? trigger.dataset.loanDate : today;
+    document.getElementById("returnTransactionInfo").textContent =
+        trigger.dataset.code + " · " + trigger.dataset.borrower;
+});
+</script>
+{% endif %}
+{% endblock %}

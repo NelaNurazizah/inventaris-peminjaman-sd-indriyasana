@@ -9,6 +9,8 @@ from werkzeug.security import check_password_hash
 
 
 KATEGORI_BARANG = ("Elektronik", "Seni & Musik", "Olahraga")
+JABATAN_PEMINJAM = ("Guru Kelas", "Guru Mapel", "Pembina Ekskul", "Staf")
+KONDISI_KEMBALI = ("Baik", "Rusak Ringan", "Rusak Berat")
 
 
 app = Flask(__name__)
@@ -108,6 +110,46 @@ def parse_barang_form():
 
 def location_exists(lokasi_id):
     return query_db("SELECT id FROM lokasi WHERE id = %s", (lokasi_id,), one=True) is not None
+
+
+def parse_tanggal(value):
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_peminjaman_form():
+    try:
+        barang_id = int(request.form.get("barang_id", ""))
+        jumlah_pinjam = int(request.form.get("jumlah_pinjam", ""))
+    except (TypeError, ValueError):
+        return None, "Barang dan jumlah pinjam harus diisi dengan benar."
+
+    nama_peminjam = request.form.get("nama_peminjam", "").strip()
+    jabatan_peminjam = request.form.get("jabatan_peminjam", "")
+    tanggal_pinjam = parse_tanggal(request.form.get("tanggal_pinjam", ""))
+    keperluan = request.form.get("keperluan", "").strip()
+
+    if barang_id <= 0 or jumlah_pinjam <= 0:
+        return None, "Pilih barang dan masukkan jumlah pinjam minimal 1."
+    if not nama_peminjam or len(nama_peminjam) > 120:
+        return None, "Nama peminjam wajib diisi dan maksimal 120 karakter."
+    if jabatan_peminjam not in JABATAN_PEMINJAM:
+        return None, "Jabatan peminjam tidak valid."
+    if tanggal_pinjam is None:
+        return None, "Tanggal pinjam tidak valid."
+    if not keperluan:
+        return None, "Keperluan peminjaman wajib diisi."
+
+    return {
+        "barang_id": barang_id,
+        "jumlah_pinjam": jumlah_pinjam,
+        "nama_peminjam": nama_peminjam,
+        "jabatan_peminjam": jabatan_peminjam,
+        "tanggal_pinjam": tanggal_pinjam,
+        "keperluan": keperluan,
+    }, None
 
 
 def login_required(view):
@@ -468,6 +510,232 @@ def hapus_barang(barang_id):
         current_app.logger.exception("Gagal menghapus barang")
         flash("Barang gagal dihapus. Silakan coba lagi.", "danger")
     return redirect(url_for("barang"))
+
+
+@app.get("/peminjaman")
+@login_required
+def peminjaman():
+    try:
+        transactions = query_db(
+            "SELECT p.id, p.kode_transaksi, p.barang_id, b.kode_barang, b.nama_barang, "
+            "p.nama_peminjam, p.jabatan_peminjam, p.jumlah_pinjam, p.keperluan, "
+            "p.tanggal_pinjam, p.tanggal_kembali, p.status, p.kondisi_kembali, p.catatan "
+            "FROM peminjaman p JOIN barang b ON b.id = p.barang_id "
+            "ORDER BY CASE WHEN p.status = 'Dipinjam' THEN 0 ELSE 1 END, "
+            "p.tanggal_pinjam DESC, p.id DESC"
+        )
+        borrowable_items = query_db(
+            "SELECT id, kode_barang, nama_barang, stok_tersedia "
+            "FROM barang WHERE stok_tersedia > 0 ORDER BY nama_barang"
+        )
+    except mysql.connector.Error:
+        current_app.logger.exception("Gagal memuat data transaksi peminjaman")
+        flash("Data transaksi gagal dimuat. Silakan coba lagi.", "danger")
+        transactions = []
+        borrowable_items = []
+
+    return render_template(
+        "peminjaman.html",
+        active_transactions=[row for row in transactions if row["status"] == "Dipinjam"],
+        returned_transactions=[row for row in transactions if row["status"] == "Dikembalikan"],
+        borrowable_items=borrowable_items,
+        jabatan_peminjam=JABATAN_PEMINJAM,
+        today=date.today().isoformat(),
+    )
+
+
+@app.post("/peminjaman/tambah")
+@admin_required
+def tambah_peminjaman():
+    data, error = parse_peminjaman_form()
+    if error:
+        flash(error, "danger")
+        return redirect(url_for("peminjaman"))
+
+    connection = None
+    cursor = None
+    kode_transaksi = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        connection.start_transaction()
+
+        cursor.execute(
+            "SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1 FOR UPDATE"
+        )
+        if cursor.fetchone() is None:
+            connection.rollback()
+            flash("Akun admin tidak ditemukan. Transaksi tidak dapat dibuat.", "danger")
+            return redirect(url_for("peminjaman"))
+
+        cursor.execute(
+            "SELECT stok_tersedia FROM barang WHERE id = %s FOR UPDATE",
+            (data["barang_id"],),
+        )
+        item = cursor.fetchone()
+        if item is None:
+            connection.rollback()
+            flash("Barang yang dipilih tidak ditemukan.", "danger")
+            return redirect(url_for("peminjaman"))
+        if item["stok_tersedia"] <= 0:
+            connection.rollback()
+            flash("Barang tersebut sedang tidak tersedia untuk dipinjam.", "warning")
+            return redirect(url_for("peminjaman"))
+        if data["jumlah_pinjam"] > item["stok_tersedia"]:
+            connection.rollback()
+            flash(
+                f"Jumlah pinjam melebihi stok tersedia ({item['stok_tersedia']}).",
+                "danger",
+            )
+            return redirect(url_for("peminjaman"))
+
+        tanggal_kode = date.today().strftime("%Y%m%d")
+        prefix_kode = f"TRX-{tanggal_kode}-"
+        cursor.execute(
+            "SELECT kode_transaksi FROM peminjaman WHERE kode_transaksi LIKE %s",
+            (prefix_kode + "%",),
+        )
+        kode_hari_ini = cursor.fetchall()
+        nomor_terakhir = max(
+            (
+                int(row["kode_transaksi"].rsplit("-", 1)[1])
+                for row in kode_hari_ini
+                if row["kode_transaksi"].rsplit("-", 1)[-1].isdigit()
+            ),
+            default=0,
+        )
+        kode_transaksi = f"{prefix_kode}{nomor_terakhir + 1:03d}"
+
+        cursor.execute(
+            "UPDATE barang SET stok_tersedia = stok_tersedia - %s WHERE id = %s",
+            (data["jumlah_pinjam"], data["barang_id"]),
+        )
+        cursor.execute(
+            "INSERT INTO peminjaman "
+            "(kode_transaksi, barang_id, nama_peminjam, jabatan_peminjam, jumlah_pinjam, "
+            "keperluan, tanggal_pinjam, status) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, 'Dipinjam')",
+            (
+                kode_transaksi,
+                data["barang_id"],
+                data["nama_peminjam"],
+                data["jabatan_peminjam"],
+                data["jumlah_pinjam"],
+                data["keperluan"],
+                data["tanggal_pinjam"],
+            ),
+        )
+        connection.commit()
+        flash(f"Peminjaman berhasil dicatat dengan kode {kode_transaksi}.", "success")
+    except mysql.connector.Error:
+        if connection is not None:
+            connection.rollback()
+        current_app.logger.exception("Gagal membuat transaksi peminjaman")
+        flash("Transaksi peminjaman gagal disimpan. Silakan coba lagi.", "danger")
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+    return redirect(url_for("peminjaman"))
+
+
+@app.post("/peminjaman/<int:transaksi_id>/kembali")
+@admin_required
+def proses_pengembalian(transaksi_id):
+    tanggal_kembali = parse_tanggal(request.form.get("tanggal_kembali", ""))
+    kondisi_kembali = request.form.get("kondisi_kembali", "")
+    catatan = request.form.get("catatan", "").strip() or None
+    if tanggal_kembali is None:
+        flash("Tanggal kembali tidak valid.", "danger")
+        return redirect(url_for("peminjaman"))
+    if kondisi_kembali not in KONDISI_KEMBALI:
+        flash("Kondisi barang saat kembali tidak valid.", "danger")
+        return redirect(url_for("peminjaman"))
+
+    connection = None
+    cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        connection.start_transaction()
+        cursor.execute(
+            "SELECT p.status, p.barang_id, p.jumlah_pinjam, p.tanggal_pinjam, "
+            "b.stok_total, b.stok_tersedia, b.kondisi_baik "
+            "FROM peminjaman p JOIN barang b ON b.id = p.barang_id "
+            "WHERE p.id = %s FOR UPDATE",
+            (transaksi_id,),
+        )
+        transaction = cursor.fetchone()
+        if transaction is None:
+            connection.rollback()
+            abort(404)
+        if transaction["status"] != "Dipinjam":
+            connection.rollback()
+            flash("Transaksi ini sudah diproses sebelumnya.", "warning")
+            return redirect(url_for("peminjaman"))
+        if tanggal_kembali < transaction["tanggal_pinjam"]:
+            connection.rollback()
+            flash("Tanggal kembali tidak boleh sebelum tanggal pinjam.", "danger")
+            return redirect(url_for("peminjaman"))
+
+        jumlah = transaction["jumlah_pinjam"]
+        jumlah_sedang_dipinjam = transaction["stok_total"] - transaction["stok_tersedia"]
+        if jumlah > jumlah_sedang_dipinjam:
+            connection.rollback()
+            flash("Stok barang tidak konsisten. Pengembalian belum dapat diproses.", "danger")
+            return redirect(url_for("peminjaman"))
+        if kondisi_kembali != "Baik" and transaction["kondisi_baik"] < jumlah:
+            connection.rollback()
+            flash(
+                "Jumlah kondisi baik tidak mencukupi untuk mencatat seluruh barang kembali dalam kondisi rusak.",
+                "danger",
+            )
+            return redirect(url_for("peminjaman"))
+
+        jumlah_rusak_ringan = jumlah if kondisi_kembali == "Rusak Ringan" else 0
+        jumlah_rusak_berat = jumlah if kondisi_kembali == "Rusak Berat" else 0
+        jumlah_dari_baik = jumlah if kondisi_kembali != "Baik" else 0
+        cursor.execute(
+            "UPDATE barang SET stok_tersedia = stok_tersedia + %s, "
+            "kondisi_baik = kondisi_baik - %s, "
+            "kondisi_rusak_ringan = kondisi_rusak_ringan + %s, "
+            "kondisi_rusak_berat = kondisi_rusak_berat + %s "
+            "WHERE id = %s",
+            (
+                jumlah,
+                jumlah_dari_baik,
+                jumlah_rusak_ringan,
+                jumlah_rusak_berat,
+                transaction["barang_id"],
+            ),
+        )
+        cursor.execute(
+            "UPDATE peminjaman SET status = 'Dikembalikan', tanggal_kembali = %s, "
+            "kondisi_kembali = %s, catatan = %s "
+            "WHERE id = %s AND status = 'Dipinjam'",
+            (tanggal_kembali, kondisi_kembali, catatan, transaksi_id),
+        )
+        if cursor.rowcount != 1:
+            connection.rollback()
+            flash("Status transaksi berubah. Muat ulang halaman lalu coba kembali.", "warning")
+            return redirect(url_for("peminjaman"))
+
+        connection.commit()
+        flash("Pengembalian berhasil diproses dan stok telah diperbarui.", "success")
+    except mysql.connector.Error:
+        if connection is not None:
+            connection.rollback()
+        current_app.logger.exception("Gagal memproses pengembalian barang")
+        flash("Pengembalian gagal diproses. Silakan coba lagi.", "danger")
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+    return redirect(url_for("peminjaman"))
 
 
 if __name__ == "__main__":

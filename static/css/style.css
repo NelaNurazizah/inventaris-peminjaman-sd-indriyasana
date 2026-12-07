@@ -713,6 +713,196 @@ body {
     font-weight: 800;
 }
 
+.transaction-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.transaction-summary-card {
+    display: flex;
+    min-height: 82px;
+    align-items: center;
+    gap: 13px;
+    padding: 16px 19px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: #fff;
+}
+
+.summary-icon {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 12px;
+    font-size: 19px;
+}
+
+.summary-active {
+    background: #eff6ff;
+    color: var(--blue);
+}
+
+.summary-returned {
+    background: #ecfdf5;
+    color: #059669;
+}
+
+.transaction-summary-card small,
+.transaction-summary-card strong {
+    display: block;
+}
+
+.transaction-summary-card small {
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.transaction-summary-card strong {
+    margin-top: 3px;
+    color: #1e293b;
+    font-size: 19px;
+    font-weight: 800;
+}
+
+.transaction-card {
+    min-width: 0;
+}
+
+.transaction-card .module-card-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.section-heading-icon {
+    color: var(--blue);
+    font-size: 15px;
+}
+
+.transaction-status {
+    padding: 7px 10px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.status-active {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.status-returned {
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.transaction-table {
+    min-width: 820px;
+}
+
+.history-table {
+    min-width: 900px;
+}
+
+.transaction-code {
+    color: #1d4ed8;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.transaction-table .table-primary-text,
+.table-secondary-text {
+    display: block;
+}
+
+.transaction-table .table-primary-text {
+    margin: 0;
+    font-size: 11px;
+}
+
+.table-secondary-text {
+    margin-top: 4px;
+    color: #94a3b8;
+    font-size: 10px;
+}
+
+.quantity-pill {
+    display: inline-grid;
+    min-width: 30px;
+    height: 30px;
+    place-items: center;
+    padding: 0 8px;
+    border-radius: 9px;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.purpose-cell,
+.notes-cell {
+    max-width: 220px;
+    color: #64748b;
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+.return-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 10px;
+    border: 1px solid #d1fae5;
+    border-radius: 8px;
+    background: #ecfdf5;
+    color: #047857;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.return-button:hover {
+    border-color: #a7f3d0;
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.return-condition {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.return-condition-unknown {
+    color: #94a3b8;
+}
+
+.field-hint {
+    display: block;
+    margin-top: 6px;
+    color: #94a3b8;
+    font-size: 10px;
+}
+
+.return-transaction-info {
+    margin: 0 0 17px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 11px;
+    font-weight: 700;
+}
+
 .login-page {
     display: flex;
     min-height: 100vh;
@@ -915,7 +1105,51 @@ body {
 
     .module-heading {
         align-items: flex-start;
+        flex-direction: column;
         margin-bottom: 18px;
+    }
+
+    .transaction-summary {
+        gap: 9px;
+        margin-bottom: 15px;
+    }
+
+    .transaction-summary-card {
+        min-height: 72px;
+        gap: 9px;
+        padding: 12px;
+    }
+
+    .summary-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+    }
+
+    .transaction-summary-card small {
+        font-size: 9px;
+    }
+
+    .transaction-summary-card strong {
+        font-size: 16px;
+    }
+
+    .transaction-card .module-card-header {
+        align-items: flex-start;
+        padding: 15px 13px;
+    }
+
+    .transaction-card .module-card-header h2 {
+        font-size: 12px;
+    }
+
+    .transaction-card .module-card-header p {
+        font-size: 10px;
+    }
+
+    .transaction-status {
+        padding: 6px 8px;
+        font-size: 8px;
     }
 
     .module-heading h1 {
@@ -928,7 +1162,7 @@ body {
 
     .module-heading .action-button,
     .module-heading .readonly-badge {
-        margin-top: 14px;
+        margin-top: 0;
     }
 
     .filter-card {
