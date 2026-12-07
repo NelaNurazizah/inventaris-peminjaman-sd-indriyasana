@@ -168,11 +168,20 @@ def admin_required(view):
         if "user_id" not in session:
             return redirect(url_for("login"))
         if session.get("role") != "admin":
-            flash("Halaman ini hanya dapat diakses oleh admin.", "warning")
-            return redirect(url_for("dashboard"))
+            abort(403)
         return view(*args, **kwargs)
 
     return wrapped_view
+
+
+@app.errorhandler(403)
+def forbidden(error):
+    return render_template("403.html"), 403
+
+
+@app.errorhandler(404)
+def not_found(error):
+    return render_template("404.html"), 404
 
 
 @app.route("/", methods=["GET", "POST"])

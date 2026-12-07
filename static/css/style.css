@@ -16,6 +16,7 @@
 body {
     min-height: 100vh;
     margin: 0;
+    overflow-x: hidden;
     background: var(--page);
     color: var(--ink);
     font-family: "Plus Jakarta Sans", sans-serif;
@@ -186,6 +187,7 @@ body {
 
 .main-content {
     min-height: 100vh;
+    min-width: 0;
 }
 
 .topbar {
@@ -215,6 +217,7 @@ body {
 
 .page-content {
     max-width: 1200px;
+    min-width: 0;
     margin: 0 auto;
     padding: 36px 38px;
 }
@@ -1586,13 +1589,86 @@ body {
     font-weight: 600;
 }
 
+.error-page {
+    display: grid;
+    min-height: calc(100vh - 170px);
+    place-items: center;
+    padding: 18px;
+}
+
+.error-card {
+    width: min(100%, 500px);
+    padding: 38px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 15px 40px rgb(15 23 42 / 7%);
+    text-align: center;
+}
+
+.error-icon {
+    display: grid;
+    width: 58px;
+    height: 58px;
+    margin: 0 auto 17px;
+    place-items: center;
+    border-radius: 17px;
+    font-size: 25px;
+}
+
+.error-icon-denied {
+    background: #fff7ed;
+    color: #ea580c;
+}
+
+.error-icon-missing {
+    background: #eff6ff;
+    color: var(--blue);
+}
+
+.error-card h1 {
+    margin: 9px 0;
+    color: #1e293b;
+    font-size: 23px;
+    font-weight: 800;
+}
+
+.error-card p {
+    margin: 0 auto 22px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.7;
+}
+
 @media (min-width: 576px) and (max-width: 991.98px) {
     .dashboard-kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
+@media (min-width: 768px) and (max-width: 1199.98px) {
+    .report-filter-card {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .report-type-field,
+    .report-filter-note,
+    .report-filter-card .filter-button {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) {
+    .dashboard-chart-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
 @media (max-width: 767.98px) {
+    .page-content {
+        width: 100%;
+    }
+
     .dashboard-chart-grid {
         grid-template-columns: 1fr;
     }
@@ -1640,6 +1716,23 @@ body {
     .signature-block {
         min-width: 0;
         flex: 1;
+    }
+
+    .report-letterhead {
+        gap: 10px;
+    }
+
+    .report-letterhead > div:last-child {
+        min-width: 0;
+    }
+
+    .report-letterhead h2,
+    .report-letterhead p {
+        overflow-wrap: anywhere;
+    }
+
+    .error-card {
+        padding: 28px 20px;
     }
 }
 

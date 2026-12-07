@@ -80,7 +80,7 @@
 
 {% if session.get('role') == 'admin' %}
 <div class="modal fade" id="tambahLokasiModal" tabindex="-1" aria-labelledby="tambahLokasiLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content app-modal">
             <form action="{{ url_for('tambah_lokasi') }}" method="post">
                 <div class="modal-header">
@@ -103,7 +103,7 @@
 </div>
 
 <div class="modal fade" id="editLokasiModal" tabindex="-1" aria-labelledby="editLokasiLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content app-modal">
             <form id="editLokasiForm" method="post">
                 <div class="modal-header">

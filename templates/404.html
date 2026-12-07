@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% macro error_panel(destination, action_label) %}
+<main class="error-page">
+    <section class="error-card">
+        <span class="error-icon error-icon-missing"><i class="bi bi-search"></i></span>
+        <span class="eyebrow">HALAMAN TIDAK TERSEDIA</span>
+        <h1>404 · Halaman Tidak Ditemukan</h1>
+        <p>Alamat yang Anda buka tidak tersedia atau sudah dipindahkan.</p>
+        <a class="btn btn-primary action-button" href="{{ destination }}">{{ action_label }}</a>
+    </section>
+</main>
+{% endmacro %}
+
+{% block title %}404 · Halaman Tidak Ditemukan | Inventaris SD Indriyasana{% endblock %}
+{% block page_label %}Halaman Tidak Ditemukan{% endblock %}
+{% block content %}
+    {{ error_panel(url_for('dashboard'), 'Kembali ke Dashboard') }}
+{% endblock %}
+{% block unauthenticated_content %}
+    {{ error_panel(url_for('login'), 'Kembali ke Halaman Masuk') }}
+{% endblock %}

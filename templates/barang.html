@@ -122,7 +122,7 @@
 
 {% if session.get('role') == 'admin' %}
 <div class="modal fade" id="tambahBarangModal" tabindex="-1" aria-labelledby="tambahBarangLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
         <div class="modal-content app-modal">
             <form action="{{ url_for('tambah_barang') }}" method="post" data-create-stock>
                 <div class="modal-header">
@@ -179,7 +179,7 @@
 </div>
 
 <div class="modal fade" id="editBarangModal" tabindex="-1" aria-labelledby="editBarangLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
         <div class="modal-content app-modal">
             <form id="editBarangForm" method="post">
                 <div class="modal-header">
