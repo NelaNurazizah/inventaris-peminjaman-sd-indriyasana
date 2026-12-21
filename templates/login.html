@@ -4,40 +4,84 @@
 
 {% block unauthenticated_content %}
 <main class="login-page">
-    <section class="login-card">
+    <header class="login-topbar">
         <div class="login-brand">
-            <span class="brand-mark"><i class="bi bi-box-seam"></i></span>
+            <img class="login-school-logo" src="{{ url_for('static', filename='img/logo-sd.png') }}" alt="Logo SD Indriyasana">
             <div>
-                <strong>SD Indriyasana</strong>
-                <span>Sistem Inventaris &amp; Peminjaman</span>
+                <strong>SD INDRIYASANA</strong>
+                <span>Sistem Inventaris &amp; Peminjaman Barang</span>
             </div>
         </div>
-        <div class="login-intro">
-            <span class="eyebrow">SELAMAT DATANG</span>
-            <h1>Masuk ke akun Anda</h1>
-            <p>Kelola inventaris sekolah dengan lebih mudah dan tertata.</p>
-        </div>
-        <form method="post" action="{{ url_for('login') }}">
-            <div class="mb-3">
-                <label class="form-label" for="username">Username</label>
-                <div class="input-with-icon">
-                    <i class="bi bi-person"></i>
-                    <input class="form-control" id="username" name="username" type="text" autocomplete="username" placeholder="Masukkan username" required autofocus>
+    </header>
+
+    <div class="login-split">
+        <section class="login-hero">
+            <div class="hero-content">
+                <span class="hero-tagline">MANAJEMEN ASET SEKOLAH</span>
+                <h1>Setiap aset sekolah<br>tertata lebih rapi.</h1>
+                <p>Kelola data inventaris, pantau kondisi barang, serta catat peminjaman dan pengembalian sarana prasarana SD Indriyasana secara terstruktur.</p>
+                <div class="hero-illustration">
+                    <img src="{{ url_for('static', filename='img/ilustrasi-inventaris.png') }}" class="img-fluid" alt="Ilustrasi Inventaris">
                 </div>
             </div>
-            <div class="mb-4">
-                <label class="form-label" for="password">Password</label>
-                <div class="input-with-icon">
-                    <i class="bi bi-lock"></i>
-                    <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password" required>
+        </section>
+
+        <section class="login-form-panel">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show login-alert" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <div class="login-card">
+                <div class="login-intro">
+                    <span class="eyebrow">PORTAL PETUGAS</span>
+                    <h1>Selamat Datang Kembali</h1>
+                    <p>Masuk untuk mengelola inventaris dan peminjaman barang.</p>
                 </div>
+                <form method="POST" action="{{ url_for('login') }}">
+                    <div class="mb-3">
+                        <label class="form-label" for="username">Username</label>
+                        <div class="input-with-icon">
+                            <i class="bi bi-person"></i>
+                            <input class="form-control" id="username" name="username" type="text" autocomplete="username" placeholder="Masukkan username" required autofocus>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label" for="password">Password</label>
+                        <div class="input-with-icon password-input">
+                            <i class="bi bi-lock"></i>
+                            <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password" required>
+                            <button class="password-toggle" type="button" id="togglePassword" aria-label="Tampilkan password" aria-pressed="false">
+                                <i class="bi bi-eye" id="togglePasswordIcon"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary login-submit w-100" type="submit">
+                        Masuk <i class="bi bi-arrow-right ms-2"></i>
+                    </button>
+                </form>
+                <div class="login-footnote"><i class="bi bi-shield-check"></i> SD Indriyasana &bull; Akses aman berbasis peran</div>
             </div>
-            <button class="btn btn-primary login-submit w-100" type="submit">
-                Masuk <i class="bi bi-arrow-right ms-2"></i>
-            </button>
-        </form>
-        <div class="login-footnote"><i class="bi bi-shield-check"></i> Akses aman untuk warga sekolah</div>
-    </section>
-    <p class="login-copyright">&copy; {{ now_year if now_year is defined else 2026 }} SD Indriyasana</p>
+        </section>
+    </div>
 </main>
+
+<script>
+document.getElementById("togglePassword").addEventListener("click", function () {
+    const password = document.getElementById("password");
+    const icon = document.getElementById("togglePasswordIcon");
+    const showPassword = password.type === "password";
+
+    password.type = showPassword ? "text" : "password";
+    icon.className = showPassword ? "bi bi-eye-slash" : "bi bi-eye";
+    this.setAttribute("aria-label", showPassword ? "Sembunyikan password" : "Tampilkan password");
+    this.setAttribute("aria-pressed", showPassword ? "true" : "false");
+});
+</script>
 {% endblock %}
