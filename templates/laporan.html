@@ -37,7 +37,7 @@
 
 <article class="report-print-area">
     <header class="report-letterhead">
-        <div class="school-seal" aria-hidden="true">SD</div>
+        <img src="{{ url_for('static', filename='img/logo-sd.png') }}" alt="Logo SD Indriyasana" class="report-school-logo">
         <div>
             <h2>SEKOLAH DASAR INDRIYASANA</h2>
             <p>SISTEM INVENTARIS DAN PEMINJAMAN BARANG</p>
@@ -157,13 +157,13 @@
             <p>Mengetahui,</p>
             <p>Kepala Sekolah</p>
             <div class="signature-space"></div>
-            <strong>( ........................................ )</strong>
+            <strong class="signature-name">Sonya Kurnianingsih, S.Pd.</strong>
         </div>
         <div class="signature-block">
             <p>{{ printed_at.isoformat() }}</p>
-            <p>Staf Tata Usaha</p>
+            <p>Pengelola Inventaris</p>
             <div class="signature-space"></div>
-            <strong>( ........................................ )</strong>
+            <strong class="signature-name">Regina Foresta Rossie</strong>
         </div>
     </footer>
 </article>

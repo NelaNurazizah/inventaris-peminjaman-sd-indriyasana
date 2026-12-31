@@ -155,8 +155,8 @@
                     <div class="row g-3">
                         <div class="col-12">
                             <label class="form-label" for="barang-peminjaman">Barang</label>
-                            <select class="form-select app-input" id="barang-peminjaman" name="barang_id" required>
-                                <option value="">Pilih barang yang tersedia</option>
+                            <select class="form-select app-input" id="barang-peminjaman" name="barang_id" placeholder="Ketik kode atau nama barang..." required>
+                                <option value="">Ketik kode atau nama barang...</option>
                                 {% for item in borrowable_items %}
                                 <option value="{{ item.id }}" data-stock="{{ item.stok_tersedia }}">
                                     {{ item.kode_barang }} — {{ item.nama_barang }} (tersedia: {{ item.stok_tersedia }})
@@ -231,10 +231,17 @@
     </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
 <script>
 const borrowableSelect = document.getElementById("barang-peminjaman");
 const borrowingQuantity = document.getElementById("jumlah-pinjam");
 const stockHint = document.getElementById("stokBarangHint");
+
+new TomSelect(borrowableSelect, {
+    placeholder: "Ketik kode atau nama barang...",
+    searchField: ["text"],
+    dropdownParent: "body"
+});
 
 borrowableSelect.addEventListener("change", function () {
     const option = this.options[this.selectedIndex];

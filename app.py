@@ -2,15 +2,29 @@ import os
 import uuid
 from datetime import date
 from functools import wraps
+from io import BytesIO
+from zipfile import BadZipFile
 
 import mysql.connector
-from flask import Flask, abort, current_app, flash, redirect, render_template, request, session, url_for
-from werkzeug.security import check_password_hash
+from flask import Flask, abort, current_app, flash, redirect, render_template, request, send_file, session, url_for
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Font
+from openpyxl.utils.exceptions import InvalidFileException
+from werkzeug.security import check_password_hash, generate_password_hash
 
 
 KATEGORI_BARANG = ("Elektronik", "Seni & Musik", "Olahraga")
-JABATAN_PEMINJAM = ("Guru Kelas", "Guru Mapel", "Pembina Ekskul", "Staf")
+JABATAN_PEMINJAM = ("Guru Kelas", "Guru Mapel", "Pembina Ekskul", "Staf", "siswa")
 KONDISI_KEMBALI = ("Baik", "Rusak Ringan", "Rusak Berat")
+EXCEL_BARANG_HEADERS = (
+    "nama_barang",
+    "kategori",
+    "nama_ruangan",
+    "stok_total",
+    "kondisi_rusak_ringan",
+    "kondisi_rusak_berat",
+)
+MAX_STOK_BARANG = 4294967295
 
 
 app = Flask(__name__)
@@ -117,6 +131,18 @@ def parse_tanggal(value):
         return date.fromisoformat(value)
     except (TypeError, ValueError):
         return None
+
+
+def parse_excel_integer(value):
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        number = value
+    elif isinstance(value, float) and value.is_integer():
+        number = int(value)
+    else:
+        return None
+    return number if 0 <= number <= MAX_STOK_BARANG else None
 
 
 def parse_peminjaman_form():
@@ -302,7 +328,130 @@ def dashboard():
 @app.get("/admin")
 @admin_required
 def admin_panel():
-    return render_template("admin.html")
+    try:
+        users = query_db(
+            "SELECT id, nama_lengkap, username, role FROM users ORDER BY nama_lengkap"
+        )
+    except mysql.connector.Error:
+        current_app.logger.exception("Gagal memuat daftar akun")
+        flash("Daftar akun gagal dimuat. Silakan coba lagi.", "danger")
+        users = []
+    return render_template("admin.html", users=users)
+
+
+@app.post("/admin/tambah")
+@admin_required
+def tambah_akun():
+    nama_lengkap = request.form.get("nama_lengkap", "").strip()
+    username = request.form.get("username", "").strip()
+    password = request.form.get("password", "")
+    konfirmasi_password = request.form.get("konfirmasi_password", "")
+    role = request.form.get("role", "")
+
+    if not all((nama_lengkap, username, password, konfirmasi_password, role)):
+        flash("Semua kolom wajib diisi.", "danger")
+        return redirect(url_for("admin_panel"))
+    if len(nama_lengkap) > 120:
+        flash("Nama lengkap maksimal 120 karakter.", "danger")
+        return redirect(url_for("admin_panel"))
+    if len(username) > 50:
+        flash("Username maksimal 50 karakter.", "danger")
+        return redirect(url_for("admin_panel"))
+    if role not in ("admin", "kepsek"):
+        flash("Role akun tidak valid.", "danger")
+        return redirect(url_for("admin_panel"))
+    if len(password) < 6:
+        flash("Password minimal 6 karakter.", "danger")
+        return redirect(url_for("admin_panel"))
+    if password != konfirmasi_password:
+        flash("Konfirmasi password tidak cocok.", "danger")
+        return redirect(url_for("admin_panel"))
+
+    try:
+        existing_user = query_db(
+            "SELECT id FROM users WHERE username = %s",
+            (username,),
+            one=True,
+        )
+        if existing_user is not None:
+            flash("Username tersebut sudah digunakan.", "danger")
+            return redirect(url_for("admin_panel"))
+        execute_db(
+            "INSERT INTO users (nama_lengkap, username, password, role) "
+            "VALUES (%s, %s, %s, %s)",
+            (nama_lengkap, username, generate_password_hash(password), role),
+        )
+    except mysql.connector.IntegrityError:
+        flash("Username tersebut sudah digunakan.", "danger")
+        return redirect(url_for("admin_panel"))
+    except mysql.connector.Error:
+        current_app.logger.exception("Gagal menambahkan akun")
+        flash("Akun gagal ditambahkan. Silakan coba lagi.", "danger")
+        return redirect(url_for("admin_panel"))
+
+    flash("Akun berhasil ditambahkan.", "success")
+    return redirect(url_for("admin_panel"))
+
+
+@app.post("/admin/<int:user_id>/edit")
+@admin_required
+def edit_akun(user_id):
+    nama_lengkap = request.form.get("nama_lengkap", "").strip()
+    if not nama_lengkap:
+        flash("Nama lengkap wajib diisi.", "danger")
+        return redirect(url_for("admin_panel"))
+    if len(nama_lengkap) > 120:
+        flash("Nama lengkap maksimal 120 karakter.", "danger")
+        return redirect(url_for("admin_panel"))
+
+    try:
+        user = query_db("SELECT id FROM users WHERE id = %s", (user_id,), one=True)
+        if user is None:
+            flash("Akun yang akan diperbarui tidak ditemukan.", "danger")
+            return redirect(url_for("admin_panel"))
+        execute_db(
+            "UPDATE users SET nama_lengkap = %s WHERE id = %s",
+            (nama_lengkap, user_id),
+        )
+    except mysql.connector.Error:
+        current_app.logger.exception("Gagal memperbarui nama akun")
+        flash("Nama akun gagal diperbarui. Silakan coba lagi.", "danger")
+        return redirect(url_for("admin_panel"))
+
+    if session.get("user_id") == user_id:
+        session["nama_lengkap"] = nama_lengkap
+    flash("Nama akun berhasil diperbarui.", "success")
+    return redirect(url_for("admin_panel"))
+
+
+@app.post("/admin/<int:user_id>/password")
+@admin_required
+def ganti_password_akun(user_id):
+    password_baru = request.form.get("password_baru", "")
+    konfirmasi_password = request.form.get("konfirmasi_password", "")
+    if len(password_baru) < 6:
+        flash("Password baru minimal 6 karakter.", "danger")
+        return redirect(url_for("admin_panel"))
+    if password_baru != konfirmasi_password:
+        flash("Konfirmasi password tidak cocok.", "danger")
+        return redirect(url_for("admin_panel"))
+
+    try:
+        user = query_db("SELECT id FROM users WHERE id = %s", (user_id,), one=True)
+        if user is None:
+            flash("Akun yang akan diubah password-nya tidak ditemukan.", "danger")
+            return redirect(url_for("admin_panel"))
+        execute_db(
+            "UPDATE users SET password = %s WHERE id = %s",
+            (generate_password_hash(password_baru), user_id),
+        )
+    except mysql.connector.Error:
+        current_app.logger.exception("Gagal mengganti password akun")
+        flash("Password gagal diganti. Silakan coba lagi.", "danger")
+        return redirect(url_for("admin_panel"))
+
+    flash("Password akun berhasil diganti.", "success")
+    return redirect(url_for("admin_panel"))
 
 
 @app.get("/lokasi")
@@ -449,6 +598,186 @@ def barang():
         selected_category=kategori,
         selected_location=str(lokasi_filter),
     )
+
+
+@app.get("/barang/template-excel")
+@login_required
+def template_excel_barang():
+    workbook = Workbook()
+    worksheet = workbook.active
+    worksheet.title = "Template Inventaris"
+    worksheet.append(EXCEL_BARANG_HEADERS)
+    worksheet.append(
+        ("Contoh Barang", "Elektronik", "Ruang Guru", 10, 1, 0)
+    )
+    for cell in worksheet[1]:
+        cell.font = Font(bold=True)
+    worksheet.freeze_panes = "A2"
+
+    output = BytesIO()
+    workbook.save(output)
+    output.seek(0)
+    return send_file(
+        output,
+        as_attachment=True,
+        download_name="template_import_barang.xlsx",
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+
+
+@app.post("/barang/import")
+@admin_required
+def import_barang_excel():
+    uploaded_file = request.files.get("file")
+    if uploaded_file is None or not uploaded_file.filename:
+        flash("Pilih file Excel yang akan diimpor.", "danger")
+        return redirect(url_for("barang"))
+    if not uploaded_file.filename.lower().endswith(".xlsx"):
+        flash("File import harus berformat .xlsx.", "danger")
+        return redirect(url_for("barang"))
+
+    workbook = None
+    parsed_rows = []
+    skipped_rows = 0
+    has_data = False
+    try:
+        workbook = load_workbook(uploaded_file.stream, read_only=True, data_only=True)
+        worksheet = workbook.active
+        header_row = next(
+            worksheet.iter_rows(min_row=1, max_row=1, values_only=True),
+            (),
+        )
+        headers = tuple(
+            str(value).strip() if value is not None else ""
+            for value in header_row
+        )
+        while headers and not headers[-1]:
+            headers = headers[:-1]
+        if headers != EXCEL_BARANG_HEADERS:
+            flash("Header kolom tidak sesuai. Gunakan template Excel yang disediakan.", "danger")
+            return redirect(url_for("barang"))
+
+        for row in worksheet.iter_rows(min_row=2, values_only=True):
+            values = tuple(row[:len(EXCEL_BARANG_HEADERS)])
+            values += (None,) * (len(EXCEL_BARANG_HEADERS) - len(values))
+            if all(
+                value is None or (isinstance(value, str) and not value.strip())
+                for value in values
+            ):
+                continue
+            has_data = True
+
+            nama_barang = values[0].strip() if isinstance(values[0], str) else ""
+            kategori = values[1].strip() if isinstance(values[1], str) else ""
+            nama_ruangan = values[2].strip() if isinstance(values[2], str) else ""
+            stok_total = parse_excel_integer(values[3])
+            kondisi_rusak_ringan = parse_excel_integer(values[4])
+            kondisi_rusak_berat = parse_excel_integer(values[5])
+            if (
+                not nama_barang
+                or len(nama_barang) > 150
+                or kategori not in KATEGORI_BARANG
+                or not nama_ruangan
+                or len(nama_ruangan) > 120
+                or stok_total is None
+                or kondisi_rusak_ringan is None
+                or kondisi_rusak_berat is None
+                or kondisi_rusak_ringan + kondisi_rusak_berat > stok_total
+            ):
+                skipped_rows += 1
+                continue
+
+            parsed_rows.append(
+                (
+                    nama_barang,
+                    kategori,
+                    nama_ruangan,
+                    stok_total,
+                    kondisi_rusak_ringan,
+                    kondisi_rusak_berat,
+                )
+            )
+    except (BadZipFile, InvalidFileException, OSError, ValueError):
+        flash("File Excel tidak valid atau rusak.", "danger")
+        return redirect(url_for("barang"))
+    finally:
+        if workbook is not None:
+            workbook.close()
+
+    if not has_data:
+        flash("File Excel tidak berisi baris data untuk diimpor.", "warning")
+        return redirect(url_for("barang"))
+    if not parsed_rows:
+        flash(
+            f"Import selesai: 0 barang berhasil diimpor, {skipped_rows} baris dilewati.",
+            "warning",
+        )
+        return redirect(url_for("barang"))
+
+    connection = None
+    cursor = None
+    imported_rows = 0
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        connection.start_transaction()
+        cursor.execute("SELECT id, nama_ruangan FROM lokasi")
+        location_ids = {
+            location["nama_ruangan"].strip().casefold(): location["id"]
+            for location in cursor.fetchall()
+        }
+
+        for row in parsed_rows:
+            nama_barang, kategori, nama_ruangan, stok_total, rusak_ringan, rusak_berat = row
+            lokasi_id = location_ids.get(nama_ruangan.casefold())
+            if lokasi_id is None:
+                skipped_rows += 1
+                continue
+
+            temporary_code = "TMP-" + uuid.uuid4().hex
+            kondisi_baik = stok_total - rusak_ringan - rusak_berat
+            cursor.execute(
+                "INSERT INTO barang (kode_barang, nama_barang, kategori, lokasi_id, "
+                "stok_total, stok_tersedia, kondisi_baik, kondisi_rusak_ringan, "
+                "kondisi_rusak_berat) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (
+                    temporary_code,
+                    nama_barang,
+                    kategori,
+                    lokasi_id,
+                    stok_total,
+                    stok_total,
+                    kondisi_baik,
+                    rusak_ringan,
+                    rusak_berat,
+                ),
+            )
+            barang_id = cursor.lastrowid
+            cursor.execute(
+                "UPDATE barang SET kode_barang = %s WHERE id = %s",
+                (f"BRG-{barang_id:03d}", barang_id),
+            )
+            imported_rows += 1
+        connection.commit()
+    except mysql.connector.Error:
+        if connection is not None:
+            connection.rollback()
+        current_app.logger.exception("Gagal mengimpor data barang dari Excel")
+        flash("Import gagal dan tidak ada perubahan yang disimpan. Silakan coba lagi.", "danger")
+        return redirect(url_for("barang"))
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+    category = "warning" if skipped_rows else "success"
+    flash(
+        f"Import selesai: {imported_rows} barang berhasil diimpor, "
+        f"{skipped_rows} baris dilewati.",
+        category,
+    )
+    return redirect(url_for("barang"))
 
 
 @app.post("/barang/tambah")

@@ -1,15 +1,218 @@
 {% extends "base.html" %}
 
-{% block title %}Area Admin | Inventaris SD Indriyasana{% endblock %}
-{% block page_label %}Area Admin{% endblock %}
+{% block title %}Manajemen Akun | Inventaris SD Indriyasana{% endblock %}
+{% block page_label %}Manajemen Akun{% endblock %}
 
 {% block content %}
-<div class="welcome-card">
+<div class="module-heading">
     <div>
         <span class="eyebrow">ADMINISTRASI</span>
-        <h1>Area Admin</h1>
-        <p>Halaman ini hanya dapat diakses oleh akun dengan role admin.</p>
+        <h1>Manajemen Akun</h1>
+        <p>Kelola informasi nama dan kata sandi pengguna sistem.</p>
     </div>
-    <span class="welcome-icon"><i class="bi bi-shield-lock"></i></span>
+    <button class="btn btn-primary action-button" type="button" data-bs-toggle="modal" data-bs-target="#createAccountModal">
+        <i class="bi bi-plus-lg"></i> Tambah Akun
+    </button>
 </div>
+
+<div class="module-card">
+    <div class="module-card-header">
+        <div>
+            <h2>Daftar Akun</h2>
+            <p>{{ users|length }} akun terdaftar</p>
+        </div>
+        <span class="header-icon"><i class="bi bi-people"></i></span>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle data-table mb-0">
+            <thead>
+                <tr>
+                    <th>Nama Lengkap</th>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th class="text-end">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                <tr>
+                    <td><div class="table-primary-text">{{ user.nama_lengkap }}</div></td>
+                    <td>{{ user.username }}</td>
+                    <td><span class="category-badge">{{ 'Admin' if user.role == 'admin' else 'Kepsek' }}</span></td>
+                    <td class="text-end">
+                        <div class="table-actions account-actions justify-content-end gap-2">
+                            <button class="btn btn-sm account-action-edit" type="button"
+                                    data-bs-toggle="modal" data-bs-target="#editAccountModal"
+                                    data-edit-url="{{ url_for('edit_akun', user_id=user.id) }}"
+                                    data-name="{{ user.nama_lengkap }}">
+                                <i class="bi bi-pencil"></i> Edit Nama
+                            </button>
+                            <button class="btn btn-sm account-action-password" type="button"
+                                    data-bs-toggle="modal" data-bs-target="#changePasswordModal"
+                                    data-password-url="{{ url_for('ganti_password_akun', user_id=user.id) }}">
+                                <i class="bi bi-key"></i> Ganti Password
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="4" class="empty-state">
+                        <i class="bi bi-people"></i>
+                        <strong>Belum ada akun</strong>
+                        <span>Data akun pengguna belum tersedia.</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="createAccountModal" tabindex="-1" aria-labelledby="createAccountLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content app-modal">
+            <form id="createAccountForm" class="account-modal-form" action="{{ url_for('tambah_akun') }}" method="post">
+                <div class="modal-header">
+                    <div><span class="eyebrow">MANAJEMEN AKUN</span><h2 class="modal-title" id="createAccountLabel">Tambah Akun</h2></div>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label" for="new-account-name">Nama Lengkap</label>
+                    <input class="form-control app-input mb-2" id="new-account-name" name="nama_lengkap" maxlength="120" required>
+
+                    <label class="form-label" for="new-account-username">Username</label>
+                    <input class="form-control app-input mb-2" id="new-account-username" name="username" maxlength="50" autocomplete="username" required>
+
+                    <label class="form-label" for="new-account-role">Role</label>
+                    <select class="form-select app-input mb-2" id="new-account-role" name="role" required>
+                        <option value="kepsek" selected>Pengawas / Kepala Sekolah (Read-Only / Setara Kepsek)</option>
+                        <option value="admin">Admin</option>
+                    </select>
+
+                    <label class="form-label" for="create-password">Password</label>
+                    <div class="input-group mb-2">
+                        <input class="form-control app-input" id="create-password" name="password" type="password" minlength="6" autocomplete="new-password" required>
+                        <button class="btn btn-light" type="button" data-password-toggle data-target="create-password" aria-label="Tampilkan password" aria-pressed="false">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+
+                    <label class="form-label" for="create-confirm-password">Konfirmasi Password</label>
+                    <div class="input-group">
+                        <input class="form-control app-input" id="create-confirm-password" name="konfirmasi_password" type="password" minlength="6" autocomplete="new-password" required>
+                        <button class="btn btn-light" type="button" data-password-toggle data-target="create-confirm-password" aria-label="Tampilkan password" aria-pressed="false">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                    <small class="form-hint d-block mt-2">Password minimal 6 karakter.</small>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-light" type="button" data-bs-dismiss="modal">Batal</button>
+                    <button class="btn btn-primary action-button" type="submit">Simpan Akun</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editAccountModal" tabindex="-1" aria-labelledby="editAccountLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content app-modal">
+            <form id="editAccountForm" method="post">
+                <div class="modal-header">
+                    <div><span class="eyebrow">MANAJEMEN AKUN</span><h2 class="modal-title" id="editAccountLabel">Edit Nama</h2></div>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label" for="account-name">Nama Lengkap</label>
+                    <input class="form-control app-input" id="account-name" name="nama_lengkap" maxlength="120" required>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-light" type="button" data-bs-dismiss="modal">Batal</button>
+                    <button class="btn btn-primary action-button" type="submit">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="changePasswordModal" tabindex="-1" aria-labelledby="changePasswordLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content app-modal">
+            <form id="changePasswordForm" method="post">
+                <div class="modal-header">
+                    <div><span class="eyebrow">MANAJEMEN AKUN</span><h2 class="modal-title" id="changePasswordLabel">Ganti Password</h2></div>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label" for="new-password">Password Baru</label>
+                    <div class="input-group mb-3">
+                        <input class="form-control app-input" id="new-password" name="password_baru" type="password" minlength="6" required>
+                        <button class="btn btn-light" type="button" data-password-toggle data-target="new-password" aria-label="Tampilkan password" aria-pressed="false">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                    <label class="form-label" for="confirm-password">Konfirmasi Password</label>
+                    <div class="input-group">
+                        <input class="form-control app-input" id="confirm-password" name="konfirmasi_password" type="password" minlength="6" required>
+                        <button class="btn btn-light" type="button" data-password-toggle data-target="confirm-password" aria-label="Tampilkan password" aria-pressed="false">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                    <small class="form-hint d-block mt-2">Password minimal 6 karakter.</small>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-light" type="button" data-bs-dismiss="modal">Batal</button>
+                    <button class="btn btn-primary action-button" type="submit">Simpan Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function resetPasswordVisibility(form) {
+    form.querySelectorAll("[data-password-toggle]").forEach(function (button) {
+        const input = document.getElementById(button.dataset.target);
+        input.type = "password";
+        button.setAttribute("aria-label", "Tampilkan password");
+        button.setAttribute("aria-pressed", "false");
+        button.querySelector("i").classList.add("bi-eye");
+        button.querySelector("i").classList.remove("bi-eye-slash");
+    });
+}
+
+document.getElementById("createAccountModal").addEventListener("show.bs.modal", function () {
+    const form = document.getElementById("createAccountForm");
+    form.reset();
+    resetPasswordVisibility(form);
+});
+
+document.getElementById("editAccountModal").addEventListener("show.bs.modal", function (event) {
+    const trigger = event.relatedTarget;
+    document.getElementById("editAccountForm").action = trigger.dataset.editUrl;
+    document.getElementById("account-name").value = trigger.dataset.name;
+});
+
+document.getElementById("changePasswordModal").addEventListener("show.bs.modal", function (event) {
+    const trigger = event.relatedTarget;
+    const form = document.getElementById("changePasswordForm");
+    form.action = trigger.dataset.passwordUrl;
+    form.reset();
+    resetPasswordVisibility(form);
+});
+
+document.querySelectorAll("[data-password-toggle]").forEach(function (button) {
+    button.addEventListener("click", function () {
+        const input = document.getElementById(button.dataset.target);
+        const visible = input.type === "password";
+        input.type = visible ? "text" : "password";
+        button.setAttribute("aria-label", visible ? "Sembunyikan password" : "Tampilkan password");
+        button.setAttribute("aria-pressed", String(visible));
+        button.querySelector("i").classList.toggle("bi-eye", !visible);
+        button.querySelector("i").classList.toggle("bi-eye-slash", visible);
+    });
+});
+</script>
 {% endblock %}

@@ -11,9 +11,14 @@
         <p>Kelola dan pantau stok barang di setiap ruangan sekolah.</p>
     </div>
     {% if session.get('role') == 'admin' %}
-    <button class="btn btn-primary action-button" type="button" data-bs-toggle="modal" data-bs-target="#tambahBarangModal" {% if not locations %}disabled title="Tambahkan lokasi terlebih dahulu"{% endif %}>
-        <i class="bi bi-plus-lg"></i> Tambah Barang
-    </button>
+    <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-outline-primary action-button btn-import-excel" type="button" data-bs-toggle="modal" data-bs-target="#importBarangModal">
+            <i class="bi bi-file-earmark-excel"></i> Import Excel
+        </button>
+        <button class="btn btn-primary action-button" type="button" data-bs-toggle="modal" data-bs-target="#tambahBarangModal" {% if not locations %}disabled title="Tambahkan lokasi terlebih dahulu"{% endif %}>
+            <i class="bi bi-plus-lg"></i> Tambah Barang
+        </button>
+    </div>
     {% else %}
     <span class="readonly-badge"><i class="bi bi-eye"></i> Mode baca saja</span>
     {% endif %}
@@ -121,6 +126,32 @@
 </div>
 
 {% if session.get('role') == 'admin' %}
+<div class="modal fade" id="importBarangModal" tabindex="-1" aria-labelledby="importBarangLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content app-modal">
+            <form action="{{ url_for('import_barang_excel') }}" method="post" enctype="multipart/form-data">
+                <div class="modal-header">
+                    <div><span class="eyebrow">DATA INVENTARIS</span><h2 class="modal-title" id="importBarangLabel">Import Excel</h2></div>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="form-hint">Gunakan file .xlsx dengan kolom sesuai template. Baris yang tidak valid atau memiliki lokasi yang tidak ditemukan akan dilewati.</p>
+                    <a class="btn btn-outline-primary mb-3" href="{{ url_for('template_excel_barang') }}">
+                        <i class="bi bi-download"></i> Download Template Excel
+                    </a>
+                    <label class="form-label" for="file-import-barang">File Excel (.xlsx)</label>
+                    <input class="form-control app-input" id="file-import-barang" name="file" type="file" accept=".xlsx" required>
+                    <small class="form-hint d-block mt-2">Kode barang dan kondisi baik akan diisi otomatis. Hapus baris contoh pada template sebelum mengimpor data sebenarnya.</small>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-light" type="button" data-bs-dismiss="modal">Batal</button>
+                    <button class="btn btn-primary action-button" type="submit">Import Barang</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="tambahBarangModal" tabindex="-1" aria-labelledby="tambahBarangLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
         <div class="modal-content app-modal">

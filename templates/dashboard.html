@@ -4,17 +4,25 @@
 {% block page_label %}Dashboard Analitis{% endblock %}
 
 {% block content %}
+<section class="dashboard-summary-banner">
+    <div class="dashboard-summary-copy">
+        <h2>Ringkasan Inventaris &amp; Peminjaman</h2>
+        <p>Ikhtisar kondisi aset dan aktivitas peminjaman sarana prasarana SD Indriyasana.</p>
+    </div>
+    <img class="dashboard-summary-illustration" src="{{ url_for('static', filename='img/ilustrasi-inventaris.png') }}" alt="Ilustrasi pengelolaan inventaris sekolah">
+</section>
+
 <div class="dashboard-heading">
     <div>
         <span class="eyebrow">RINGKASAN INVENTARIS</span>
-        <h1>Selamat datang, {{ session.get('nama_lengkap') }}</h1>
+        <h1>Selamat datang, {{ session['nama_lengkap'] }}</h1>
         <p>Ikhtisar kondisi aset dan aktivitas peminjaman sekolah.</p>
     </div>
     <span class="dashboard-date"><i class="bi bi-calendar3"></i> {{ today_date.strftime('%d-%m-%Y') }}</span>
 </div>
 
 <section class="dashboard-kpi-grid" aria-label="Ringkasan inventaris">
-    <article class="kpi-card">
+    <article class="kpi-card kpi-accent-blue">
         <span class="kpi-icon kpi-blue"><i class="bi bi-boxes"></i></span>
         <div class="kpi-copy">
             <span>Total Jenis &amp; Unit Barang</span>
@@ -22,7 +30,7 @@
             <small>{{ summary.total_unit }} unit inventaris</small>
         </div>
     </article>
-    <article class="kpi-card">
+    <article class="kpi-card kpi-accent-violet">
         <span class="kpi-icon kpi-violet"><i class="bi bi-arrow-left-right"></i></span>
         <div class="kpi-copy">
             <span>Barang Sedang Dipinjam</span>
@@ -30,7 +38,7 @@
             <small>unit dalam transaksi aktif</small>
         </div>
     </article>
-    <article class="kpi-card">
+    <article class="kpi-card kpi-accent-green">
         <span class="kpi-icon kpi-green"><i class="bi bi-check-circle"></i></span>
         <div class="kpi-copy">
             <span>Barang Kondisi Baik</span>
@@ -38,7 +46,7 @@
             <small>unit tercatat baik</small>
         </div>
     </article>
-    <article class="kpi-card">
+    <article class="kpi-card kpi-accent-amber">
         <span class="kpi-icon kpi-amber"><i class="bi bi-tools"></i></span>
         <div class="kpi-copy">
             <span>Barang Perlu Perbaikan</span>
@@ -59,6 +67,10 @@
         </div>
         <div class="chart-container doughnut-container">
             <canvas id="conditionChart" aria-label="Grafik kondisi aset baik, rusak ringan, dan rusak berat"></canvas>
+            <div class="doughnut-center" aria-hidden="true">
+                <strong>{{ summary.total_unit }}</strong>
+                <span>Total Unit</span>
+            </div>
         </div>
     </article>
     <article class="dashboard-panel">
@@ -69,8 +81,29 @@
             </div>
             <span class="panel-heading-icon"><i class="bi bi-bar-chart"></i></span>
         </div>
-        <div class="chart-container bar-container">
-            <canvas id="borrowChart" aria-label="Grafik lima barang paling sering dipinjam"></canvas>
+        <div class="ranking-list" aria-label="Peringkat lima barang paling sering dipinjam">
+            {% set ranking_colors = ['#2563EB', '#7C3AED', '#0D9488', '#F59E0B', '#EC4899'] %}
+            {% set top_transaction_count = top_values|max if top_values else 0 %}
+            {% for item_name in top_labels[:5] %}
+            {% set transaction_count = top_values[loop.index0] %}
+            <div class="ranking-item">
+                <span class="ranking-number" style="--ranking-color: {{ ranking_colors[loop.index0 % 5] }}">{{ loop.index }}</span>
+                <div class="ranking-details">
+                    <div class="ranking-label">
+                        <strong>{{ item_name }}</strong>
+                        <span>{{ transaction_count }}x</span>
+                    </div>
+                    <div class="ranking-track" role="progressbar"
+                         aria-label="Peringkat {{ loop.index }}: {{ item_name }}"
+                         aria-valuenow="{{ transaction_count }}" aria-valuemin="0"
+                         aria-valuemax="{{ top_transaction_count }}">
+                        <div class="ranking-progress" style="--ranking-color: {{ ranking_colors[loop.index0 % 5] }}; width: {{ (transaction_count / top_transaction_count * 100) if top_transaction_count else 0 }}%"></div>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="ranking-empty">Belum ada data peminjaman untuk ditampilkan.</div>
+            {% endfor %}
         </div>
     </article>
 </section>
@@ -78,7 +111,7 @@
 <section class="module-card recent-transactions-card">
     <div class="module-card-header">
         <div>
-            <h2>5 Transaksi Peminjaman Terbaru</h2>
+            <h2>Aktivitas Peminjaman Terbaru</h2>
             <p>Aktivitas transaksi terbaru di sekolah</p>
         </div>
         <a class="subtle-link" href="{{ url_for('peminjaman') }}">Lihat semua <i class="bi bi-arrow-right"></i></a>
@@ -155,33 +188,6 @@ new Chart(conditionChart, {
                 const percentage = total ? (context.raw / total * 100).toFixed(1) : "0.0";
                 return " " + context.label + ": " + percentage + "% (" + context.raw + " unit)";
             } } }
-        }
-    }
-});
-
-new Chart(document.getElementById("borrowChart"), {
-    type: "bar",
-    data: {
-        labels: {{ top_labels|tojson }},
-        datasets: [{
-            label: "Jumlah transaksi",
-            data: {{ top_values|tojson }},
-            backgroundColor: ["#2563EB", "#3B82F6", "#60A5FA", "#93C5FD", "#BFDBFE"],
-            borderRadius: 7,
-            maxBarThickness: 38
-        }]
-    },
-    options: {
-        indexAxis: "y",
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-            legend: { display: false },
-            tooltip: { callbacks: { label: (context) => " " + context.raw + " transaksi" } }
-        },
-        scales: {
-            x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#F1F5F9" } },
-            y: { grid: { display: false } }
         }
     }
 });

@@ -6,6 +6,7 @@ Aplikasi web untuk mencatat lokasi penyimpanan, inventaris barang, transaksi pem
 
 - Login dengan role **Admin** dan **Kepala Sekolah**.
 - Manajemen lokasi dan data inventaris; Kepala Sekolah memiliki akses baca saja.
+- Import inventaris dari Excel (.xlsx) dengan template unduhan, validasi data, dan pembuatan kode barang otomatis.
 - Pencarian barang berdasarkan nama/kode serta filter kategori dan lokasi.
 - Peminjaman dan pengembalian dengan pembaruan stok otomatis serta pencatatan kondisi barang.
 - Dashboard KPI, grafik kondisi aset, grafik barang yang sering dipinjam, dan transaksi terbaru.
@@ -17,6 +18,7 @@ Aplikasi web untuk mencatat lokasi penyimpanan, inventaris barang, transaksi pem
 - Python 3.10 atau lebih baru
 - Flask
 - MySQL melalui `mysql-connector-python`
+- `openpyxl` untuk membaca dan membuat template Excel
 - Bootstrap 5 dan Bootstrap Icons
 - Chart.js
 - Werkzeug password hashing
